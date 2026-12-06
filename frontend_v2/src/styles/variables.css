@@ -172,3 +172,26 @@ a { text-decoration: none; color: inherit; }
 .container { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
 .section { padding: 80px 0; }
 .text-center { text-align: center; }
+
+/* Shared finishing tokens, visible keyboard focus, and compact mobile spacing */
+:root {
+    --space-1: 0.25rem;
+    --space-2: 0.5rem;
+    --space-3: 0.75rem;
+    --space-4: 1rem;
+    --space-6: 1.5rem;
+    --space-8: 2rem;
+    --radius-card: var(--radius-lg);
+    --shadow-raised: var(--shadow-hover);
+}
+
+:focus-visible {
+    outline: 3px solid var(--color-primary);
+    outline-offset: 3px;
+}
+
+@media (max-width: 600px) {
+    :root { --container-pad: 16px; }
+    .container { padding-inline: var(--container-pad); }
+    .section { padding-block: clamp(48px, 12vw, 64px); }
+}
