@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import { API_BASE_URL } from '../utils/constants';
 import { DEMO_EVENTS } from '../utils/demoData';
 
@@ -42,6 +42,7 @@ export default function useEvents(city, buildParams, initialFilters = {}) {
       setFallback(json.fallback || null);
       setLocation(json.location || null);
     } catch (err) {
+      setError(err?.message || 'Failed to load events');
       setEvents(DEMO_EVENTS);
       setPagination({ page: 0, size: 12, totalElements: DEMO_EVENTS.length, totalPages: 1 });
     } finally {
