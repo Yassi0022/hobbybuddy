@@ -216,4 +216,64 @@ class InviteReferralIT {
         User user = userRepository.findByEmail("badtoken@test.com").orElseThrow();
         org.junit.jupiter.api.Assertions.assertNull(user.getReferredBy());
     }
+
+    // 9. Stats for a fresh inviter -> all zeros
+    @Test
+    void inviteStatsEmpty() throws Exception {
+        mockMvc.perform(get("/api/invites/stats")
+                        .header("Authorization", "Bearer " + inviterToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.referralCount").value(0))
+                .andExpect(jsonPath("$.invitesSent").value(0))
+                .andExpect(jsonPath("$.invitesJoined").value(0))
+                .andExpect(jsonPath("$.invitesPending").value(0));
+    }
+
+    // 10. Stats unauthenticated -> 401
+    @Test
+    void inviteStatsUnauthenticated() throws Exception {
+        mockMvc.perform(get("/api/invites/stats"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    // 11. Stats after generating one invite -> sent 1, joined 0, pending 1
+    @Test
+    void inviteStatsAfterGenerate() throws Exception {
+        mockMvc.perform(post("/api/invites")
+                        .header("Authorization", "Bearer " + inviterToken)
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/invites/stats")
+                        .header("Authorization", "Bearer " + inviterToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.invitesSent").value(1))
+                .andExpect(jsonPath("$.invitesJoined").value(0))
+                .andExpect(jsonPath("$.invitesPending").value(1));
+    }
+
+    // 12. Stats after a friend joins -> joined 1, pending 0, referralCount 1
+    @Test
+    void inviteStatsAfterJoin() throws Exception {
+        var result = mockMvc.perform(post("/api/invites")
+                        .header("Authorization", "Bearer " + inviterToken)
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andReturn();
+        String rawToken = om.readTree(result.getResponse().getContentAsString()).get("token").asText();
+
+        String registerJson = "{\"email\":\"invited@test.com\",\"password\":\"pass456\",\"inviteToken\":\"" + rawToken + "\"}";
+        mockMvc.perform(post("/api/users")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(registerJson))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(get("/api/invites/stats")
+                        .header("Authorization", "Bearer " + inviterToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.referralCount").value(1))
+                .andExpect(jsonPath("$.invitesSent").value(1))
+                .andExpect(jsonPath("$.invitesJoined").value(1))
+                .andExpect(jsonPath("$.invitesPending").value(0));
+    }
 }

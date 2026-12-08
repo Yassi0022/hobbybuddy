@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context/useAuth';
 import { API_BASE_URL } from '../../utils/constants';
 import { showToast } from '../../utils/toast';
 
