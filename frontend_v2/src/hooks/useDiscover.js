@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import { API_BASE_URL } from '../utils/constants';
 import { DEMO_PEOPLE } from '../utils/demoData';
 
@@ -31,6 +31,7 @@ export default function useDiscover(city, buildParams) {
         setData({ ...json, people: DEMO_PEOPLE });
       }
     } catch (err) {
+      setError(err?.message || 'Failed to load discover');
       setData({ people: DEMO_PEOPLE, eventTeasers: [], suggestions: null });
     } finally {
       setLoading(false);

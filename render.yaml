@@ -16,6 +16,12 @@ services:
         sync: false
       - key: EMAIL_ENABLED
         value: "true"
+      # Email verification gate: currently OFF by explicit choice (users are
+      # auto-verified on registration so they can onboard immediately).
+      # Set to "true" to require email verification before API access —
+      # only do that once SMTP delivery is confirmed working in production.
+      - key: APP_EMAIL_VERIFICATION_REQUIRED
+        value: "false"
       - key: EMAIL_FROM
         value: "noreply@hobbybuddy.com"
       - key: EMAIL_HOST
