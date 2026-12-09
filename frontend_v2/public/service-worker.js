@@ -1,10 +1,11 @@
 // Bump this to force a fresh SW install after deploy.
-const CACHE_NAME = 'hobbybuddy-v3';
+const CACHE_NAME = 'hobbybuddy-v4';
 
 // Only cache truly static assets that never change between deploys.
 // Do NOT cache index.html — it's fetched network-first every time.
 const urlsToCache = [
   '/favicon.svg',
+  '/offline.html',
   '/images/icon-192.png',
   '/images/icon-512.png',
 ];
@@ -41,7 +42,8 @@ self.addEventListener('fetch', (event) => {
   }
 
   // Network-first for HTML navigations — always get fresh index.html from server.
-  // Fall back to cached /index.html on network errors OR non-200 responses (e.g. 404).
+  // Fall back to the cached /index.html on non-200 responses (e.g. Vercel 404),
+  // and to /offline.html when the network itself is down.
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
@@ -54,7 +56,7 @@ self.addEventListener('fetch', (event) => {
           // Non-200 (e.g. Vercel 404) — fall back to cached index.html
           return caches.match('/index.html');
         })
-        .catch(() => caches.match('/index.html'))
+        .catch(() => caches.match('/offline.html').then((offline) => offline || caches.match('/index.html')))
     );
     return;
   }
@@ -62,7 +64,9 @@ self.addEventListener('fetch', (event) => {
   // Cache-first for versioned/hashed static assets (JS, CSS) — these have
   // unique filenames per deploy so stale copies are never a problem.
   // Skip cache-first for unversioned paths that might change (e.g. /version.json).
-  if (url.pathname.startsWith('/images/') || url.pathname.startsWith('/assets/') || url.pathname.startsWith('/icons/')) {
+  // Fonts and icons are static too, so they are cached the same way.
+  if (url.pathname.startsWith('/images/') || url.pathname.startsWith('/assets/')
+    || url.pathname.startsWith('/icons/') || url.pathname.startsWith('/fonts/')) {
     event.respondWith(
       caches.match(request).then((cached) => {
         if (cached) return cached;
