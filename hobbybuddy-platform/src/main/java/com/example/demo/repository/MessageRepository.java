@@ -18,6 +18,21 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
     @Query("SELECT m FROM Message m WHERE m.senderId = :userId OR m.receiverId = :userId ORDER BY m.timestamp DESC")
     List<Message> findAllForUser(@Param("userId") Long userId);
 
+    /** Total unread messages for a user (inbox badge). */
+    long countByReceiverIdAndReadAtIsNull(Long receiverId);
+
+    /** Unread messages from one partner (per-conversation badge). */
+    long countByReceiverIdAndSenderIdAndReadAtIsNull(Long receiverId, Long senderId);
+
+    /**
+     * Mark as read every unread message a partner sent to the current user.
+     * Returns the number of rows updated.
+     */
+    @org.springframework.data.jpa.repository.Modifying
+    @org.springframework.transaction.annotation.Transactional
+    @Query("UPDATE Message m SET m.readAt = CURRENT_TIMESTAMP WHERE m.receiverId = :receiverId AND m.senderId = :senderId AND m.readAt IS NULL")
+    int markConversationAsRead(@Param("receiverId") Long receiverId, @Param("senderId") Long senderId);
+
     void deleteBySenderId(Long senderId);
     void deleteByReceiverId(Long receiverId);
 }
