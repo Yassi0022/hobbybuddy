@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>You're offline — HobbyBuddy</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; margin: 0; min-height: 100vh;
+      display: flex; align-items: center; justify-content: center; background: #fff7ed; color: #1c1917; }
+    main { text-align: center; padding: 24px; max-width: 420px; }
+    h1 { font-size: 1.4rem; margin: 0 0 8px; }
+    p { color: #57534e; line-height: 1.5; }
+    button { margin-top: 16px; padding: 12px 24px; border: none; border-radius: 12px;
+      background: #c2410c; color: #fff; font-size: 1rem; font-weight: 700; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <main>
+    <div style="font-size: 3rem;">📵</div>
+    <h1>You're offline</h1>
+    <p>HobbyBuddy needs a connection to load your matches and messages.
+       Check your connection and try again — your conversations will be
+       right where you left them.</p>
+    <button onclick="window.location.reload()">Try again</button>
+  </main>
+</body>
+</html>
