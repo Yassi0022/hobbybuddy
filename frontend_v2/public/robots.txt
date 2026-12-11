@@ -1,4 +1,8 @@
 User-agent: *
 Allow: /
+Disallow: /dashboard
+Disallow: /messages
+Disallow: /profile
+Disallow: /api/
 
-Sitemap: https://hobbybuddy.app/sitemap.xml
+Sitemap: https://hobbybuddy.vercel.app/sitemap.xml

@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import { Link } from 'react-router-dom';
 import { API_BASE_URL, QUESTIONS, TRAIT_VIBE_LABELS, TRAIT_ICONS, TRAIT_VIBE_CLASSES, SCALE_LABELS, HOBBY_CATEGORIES, TOTAL } from '../utils/constants';
 import { getArchetype } from '../utils/archetype';
@@ -373,8 +373,11 @@ export default function Quiz() {
             </div>
 
             <div className={styles.revealCtaWrap}>
-              <button className={`btn-primary btn-large ${styles.revealCtaBtn}`} onClick={() => navigate('/dashboard')}>
-                <i className="fas fa-search"></i> Find your people
+              <button className={`btn-primary btn-large ${styles.revealCtaBtn}`} onClick={() => navigate('/welcome-tour')}>
+                <i className="fas fa-rocket"></i> Continue setup — 3 quick steps
+              </button>
+              <button className={`btn-secondary ${styles.revealCtaBtn}`} onClick={() => navigate('/dashboard')}>
+                Skip to Dashboard
               </button>
               <button className={`btn-secondary ${styles.revealCtaBtn}`} onClick={() => shareVibe(archetype.name)}>
                 <i className="fas fa-share-alt"></i> Share your vibe

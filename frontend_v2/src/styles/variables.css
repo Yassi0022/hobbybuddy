@@ -66,6 +66,23 @@
     --container-max: 1200px;
     --container-pad: 24px;
     --radius-pill: 9999px;
+
+    /* Spacing scale (4px base, mobile-first) */
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 20px;
+    --space-6: 24px;
+    --space-8: 32px;
+    --space-10: 40px;
+    --space-12: 48px;
+
+    /* Touch targets — WCAG minimum, applied to buttons/links below */
+    --touch-target: 44px;
+
+    /* Focus ring — visible keyboard focus everywhere */
+    --focus-ring: 0 0 0 3px rgba(194, 65, 12, 0.4);
 }
 
 * {
@@ -172,3 +189,33 @@ a { text-decoration: none; color: inherit; }
 .container { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
 .section { padding: 80px 0; }
 .text-center { text-align: center; }
+
+/* =========================================================================
+   ACCESSIBILITY — visible focus + minimum touch targets (mobile-first)
+   ========================================================================= */
+:focus-visible {
+    outline: 3px solid rgba(194, 65, 12, 0.55);
+    outline-offset: 2px;
+    border-radius: 4px;
+}
+
+a:focus-visible, button:focus-visible, input:focus-visible,
+select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
+    outline: 3px solid rgba(194, 65, 12, 0.55);
+    outline-offset: 2px;
+}
+
+/* Interactive controls meet the 44px touch-target minimum. Small icon-only
+   buttons keep 44px via min-width/min-height; text buttons via min-height. */
+button, a.btn-primary, a.btn-secondary, .btn-primary, .btn-secondary,
+.btn-form-primary, .btn-accent, .btn-danger, input[type='submit'] {
+    min-height: var(--touch-target);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+    }
+    html { scroll-behavior: auto; }
+}

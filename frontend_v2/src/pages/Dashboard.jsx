@@ -1,13 +1,13 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import { API_BASE_URL } from '../utils/constants';
 import { showToast } from '../utils/toast';
 import Skeleton from '../Skeleton';
 import EmptyState from '../components/ui/EmptyState';
 import Navbar from '../components/ui/Navbar';
 import { copyInviteLink } from '../utils/share';
-import InviteFriends from '../pages/InviteFriends';
+import WeeklyStreak from '../components/WeeklyStreak';
 import styles from '../styles/dashboard.module.css';
 
 import { DEMO_POSTS, DEMO_MATCHES } from '../utils/demoData';
@@ -32,10 +32,20 @@ export default function Dashboard() {
   const [likingIds, setLikingIds] = useState(() => new Set());
   const [userName, setUserName] = useState('');
   const [userArchetype, setUserArchetype] = useState('');
+  // Onboarding banner: shown until the user completes or skips the 3-step
+  // onboarding (/welcome-tour). Never blocks existing users.
+  const [showOnboarding, setShowOnboarding] = useState(
+    () => localStorage.getItem('hb_onboarding_done') !== '1'
+  );
+
+  const dismissOnboarding = () => {
+    localStorage.setItem('hb_onboarding_done', '1');
+    setShowOnboarding(false);
+  };
   const postContentRef = useRef(null);
   const PAGE_SIZE = 10;
 
-  const fetchCurrentUser = async () => {
+  const fetchCurrentUser = useCallback(async () => {
     try {
       const userId = localStorage.getItem('userId');
       const res = await authFetch(`${API_BASE_URL}/api/users/${userId}`);
@@ -47,13 +57,13 @@ export default function Dashboard() {
         setUserName(localStorage.getItem('userName') || 'Alex Rossi');
         setUserArchetype('The Catalyst');
       }
-    } catch (err) {
+    } catch {
       setUserName(localStorage.getItem('userName') || 'Alex Rossi');
       setUserArchetype('The Catalyst');
     }
-  };
+  }, [authFetch]);
 
-  const loadFeed = async () => {
+  const loadFeed = useCallback(async () => {
     setFeedLoading(true);
     setFeedError(false);
     try {
@@ -68,7 +78,7 @@ export default function Dashboard() {
     } finally {
       setFeedLoading(false);
     }
-  };
+  }, [authFetch]);
 
   const loadMorePosts = async () => {
     setFeedLoadingMore(true);
@@ -86,21 +96,31 @@ export default function Dashboard() {
     }
   };
 
+  // Tracks confirmed matches across refetches so a newly confirmed match
+  // can trigger a visible toast (first load never toasts).
+  const prevMatchCountRef = useRef(null);
+
   /** Fetch confirmed matches for the "Your matches" section */
-  const fetchConfirmedMatches = async () => {
+  const fetchConfirmedMatches = useCallback(async () => {
+    let confirmed = [];
     try {
       const res = await authFetch(`${API_BASE_URL}/api/match-requests`);
       if (res.ok) {
         const data = await res.json();
-        const confirmed = (data.matchRequests || []).filter(m => m.status === 'CONFIRMED');
-        setConfirmedMatches(confirmed.length > 0 ? confirmed : DEMO_MATCHES);
-      } else {
-        setConfirmedMatches(DEMO_MATCHES);
+        confirmed = (data.matchRequests || []).filter(m => m.status === 'CONFIRMED');
       }
-    } catch (err) {
-      setConfirmedMatches(DEMO_MATCHES);
+    } catch {
+      confirmed = [];
     }
-  };
+    const next = confirmed.length > 0 ? confirmed : DEMO_MATCHES;
+    const prev = prevMatchCountRef.current;
+    if (prev !== null && next.length > prev) {
+      const fresh = next[next.length - 1];
+      showToast(`🎉 New match confirmed${fresh?.buddyName ? ` with ${fresh.buddyName}` : ''}! Say hello 👋`, 'success');
+    }
+    prevMatchCountRef.current = next.length;
+    setConfirmedMatches(next);
+  }, [authFetch]);
 
   useEffect(() => {
     if (!token) { navigate('/login'); return; }
@@ -110,7 +130,7 @@ export default function Dashboard() {
       fetchConfirmedMatches();
     }, 0);
     return () => clearTimeout(timer);
-  }, [token, navigate]);
+  }, [token, navigate, fetchCurrentUser, loadFeed, fetchConfirmedMatches]);
 
   const handlePublishPost = async () => {
     const content = postContentRef.current?.value?.trim();
@@ -259,6 +279,33 @@ export default function Dashboard() {
           </div>
         )}
 
+        {/* ── Onboarding (3 steps) — dismissible, never blocks ── */}
+        {showOnboarding && (
+          <div style={{ marginTop: 16, padding: 16, background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 16, display: 'flex', gap: 12, alignItems: 'center' }}>
+            <div style={{ fontSize: '1.4rem' }} aria-hidden="true">🚀</div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <strong style={{ fontSize: '0.92rem' }}>Get set up in 3 quick steps</strong>
+              <p style={{ margin: '2px 0 0', fontSize: '0.82rem', color: 'var(--color-text-muted)' }}>
+                Complete your profile, pick 3 hobbies, discover your first matches.
+              </p>
+            </div>
+            <Link to="/welcome-tour" className="btn-primary" style={{ padding: '10px 18px', fontSize: '0.85rem', whiteSpace: 'nowrap' }}>
+              Start
+            </Link>
+            <button
+              type="button"
+              onClick={dismissOnboarding}
+              aria-label="Dismiss onboarding"
+              className="btn-secondary"
+              style={{ padding: '10px 14px', fontSize: '0.85rem' }}
+            >
+              Skip
+            </button>
+          </div>
+        )}
+
+        <WeeklyStreak />
+
         {/* ── Invite Friends ────────────────────── */}
         <div className={styles.inviteCard}>
           <div className={styles.inviteContent}>
@@ -281,6 +328,9 @@ export default function Dashboard() {
           >
             <i className="fas fa-share-alt"></i> Share Quiz Link
           </button>
+          <Link to="/invite" style={{ display: 'block', textAlign: 'center', marginTop: 8, fontSize: '0.82rem', fontWeight: 600, color: 'var(--color-accent-warm)' }}>
+            Invite friends &amp; track your invites →
+          </Link>
         </div>
 
         {/* ── Quick nav cards ──────────────────── */}

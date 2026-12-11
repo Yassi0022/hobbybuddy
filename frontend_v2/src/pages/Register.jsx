@@ -1,6 +1,6 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useCallback } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import { showToast } from '../utils/toast';
 import { API_BASE_URL } from '../utils/constants';
 import AuthLayout from '../components/auth/AuthLayout';
@@ -73,6 +73,22 @@ export default function Register() {
   const [registeredEmail, setRegisteredEmail] = useState('');
   const [resendStatus, setResendStatus] = useState(null); // null | 'sending' | 'sent' | 'error'
 
+  /** Re-send the verification email for the just-registered address. */
+  const handleResendVerification = useCallback(async () => {
+    if (!registeredEmail) return;
+    setResendStatus('sending');
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/users/send-verification`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: registeredEmail }),
+      });
+      setResendStatus(res.ok ? 'sent' : 'error');
+    } catch {
+      setResendStatus('error');
+    }
+  }, [registeredEmail]);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
@@ -103,9 +119,11 @@ export default function Register() {
         navigate(data.quizCompleted ? '/dashboard' : '/quiz');
         return;
       }
-      // If server didn't return token, user is still ready to sign in or take quiz
-      showToast('Account created! You can now sign in.', 'success');
-      navigate('/login');
+      // No token yet: the account needs email verification first.
+      // Show the verification screen (with a working resend button).
+      setRegisteredEmail(email);
+      setRegistered(true);
+      showToast('Account created! Check your email to verify it.', 'success');
       return;
     } catch (err) {
       const msg = err.message || 'Registration failed';
@@ -138,20 +156,6 @@ export default function Register() {
 
   // ── Post-registration: prompt to verify email ──
   if (registered) {
-    const handleResendVerification = async () => {
-      setResendStatus('sending');
-      try {
-        const res = await fetch(`${API_BASE_URL}/api/users/send-verification`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: registeredEmail }),
-        });
-        setResendStatus(res.ok ? 'sent' : 'error');
-      } catch {
-        setResendStatus('error');
-      }
-    };
-
     return (
       <AuthLayout>
         <div className="auth-card" style={{ textAlign: 'center' }}>
@@ -161,7 +165,7 @@ export default function Register() {
           <h1 className="auth-title">Account created</h1>
           <p className="auth-subtitle">
             Your profile <strong>{registeredEmail}</strong> is registered.
-            Email verification is temporarily unavailable, so please sign in to continue.
+            We sent a verification link to your inbox — click it to activate your account.
           </p>
 
           {/* Next steps guidance */}
@@ -173,21 +177,40 @@ export default function Register() {
               What to do next:
             </p>
             <ol style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)', paddingLeft: '16px', margin: 0, lineHeight: 1.8 }}>
-              <li>Sign in with your email and password</li>
-              <li>Take your vibe quiz and start meeting locals</li>
+              <li>Open the verification email and click the link</li>
+              <li>Sign in, take your vibe quiz and start meeting locals</li>
             </ol>
           </div>
 
-          {/* Resend verification — disabled when email unavailable */}
-          <p style={{ color: 'var(--color-text-muted)', fontSize: '0.82rem', marginBottom: '16px' }}>
-            <i className="fas fa-info-circle" style={{ marginRight: 6 }}></i>
-            Verification emails are temporarily unavailable. Please sign in to continue.
-          </p>
+          {/* Resend verification */}
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={handleResendVerification}
+            disabled={resendStatus === 'sending'}
+            style={{ marginBottom: 12 }}
+          >
+            {resendStatus === 'sending' ? (
+              <><i className="fas fa-spinner fa-spin"></i> Sending…</>
+            ) : (
+              <><i className="fas fa-paper-plane"></i> Resend verification email</>
+            )}
+          </button>
+          {resendStatus === 'sent' && (
+            <p role="status" style={{ color: '#16a34a', fontSize: '0.82rem', marginBottom: '16px' }}>
+              <i className="fas fa-check-circle"></i> Verification email sent! Check your inbox (and spam folder).
+            </p>
+          )}
+          {resendStatus === 'error' && (
+            <p role="alert" style={{ color: '#dc2626', fontSize: '0.82rem', marginBottom: '16px' }}>
+              <i className="fas fa-exclamation-triangle"></i> Couldn’t send the email. Please try again in a moment.
+            </p>
+          )}
 
           <p style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)', marginBottom: '20px' }}>
             <span style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
               <i className="fas fa-lock" style={{ color: 'var(--color-text-light)' }}></i>
-              Sign in with your new account to access all features.
+              Already verified? Sign in with your new account.
             </span>
           </p>
 

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useSearchParams, Link, useNavigate } from 'react-router-dom';
 import { API_BASE_URL } from '../utils/constants';
 
@@ -20,7 +20,7 @@ export default function VerifyEmail() {
   const [resendEmail, setResendEmail] = useState('');
   const [resendStatus, setResendStatus] = useState(null); // null | 'sending' | 'sent' | 'error'
 
-  const verifyToken = async (t) => {
+  const verifyToken = useCallback(async (t) => {
     try {
       const res = await fetch(`${API_BASE_URL}/api/users/verify?token=${encodeURIComponent(t)}`);
       const data = await res.json();
@@ -36,14 +36,14 @@ export default function VerifyEmail() {
       setStatus('error');
       setMessage('Something went wrong. Please try again.');
     }
-  };
+  }, [navigate]);
 
   useEffect(() => {
     if (token) {
       const timer = setTimeout(() => verifyToken(token), 0);
       return () => clearTimeout(timer);
     }
-  }, [token]);
+  }, [token, verifyToken]);
 
   const handleResend = async () => {
     if (!resendEmail.trim()) return;

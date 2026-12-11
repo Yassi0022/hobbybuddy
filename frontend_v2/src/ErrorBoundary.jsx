@@ -12,7 +12,7 @@ export default class ErrorBoundary extends Component {
     return { hasError: true, error };
   }
 
-  componentDidCatch(error, _info) {
+  componentDidCatch(error) {
     // Safe logging — no secrets, no user data, no private info
     console.error('App error caught by ErrorBoundary:', error?.message || error);
   }

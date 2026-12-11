@@ -40,7 +40,10 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': 'http://localhost:8080',
-      '/quiz': 'http://localhost:8080',
+      // NOTE: '/quiz' is an SPA route (Quiz.jsx), not a backend endpoint —
+      // quiz submission goes through /api/users/{id}/quiz-submit. Do NOT
+      // proxy '/quiz' here: it used to return 502 in `npm run dev` whenever
+      // the backend was not running.
     },
   },
 });

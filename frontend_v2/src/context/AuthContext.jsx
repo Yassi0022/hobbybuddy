@@ -1,12 +1,10 @@
-import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { API_BASE_URL } from '../utils/constants';
-
-const AuthContext = createContext(null);
+import { AuthContext } from './auth-context';
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(() => localStorage.getItem('hb_token'));
-  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     const savedToken = localStorage.getItem('hb_token');
@@ -154,7 +152,7 @@ export function AuthProvider({ children }) {
         }
       }
       return res;
-    } catch (err) {
+    } catch {
       // Return a simulated response if offline/server cold starting so user can explore the UI
       return {
         ok: false,
@@ -165,10 +163,9 @@ export function AuthProvider({ children }) {
   }, [token]);
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, loginAsDemo, register, logout, authFetch, saveToken }}>
+    <AuthContext.Provider value={{ user, token, login, loginAsDemo, register, logout, authFetch, saveToken }}>
       {children}
     </AuthContext.Provider>
   );
 }
 
-export const useAuth = () => useContext(AuthContext);

@@ -1,13 +1,12 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import { API_BASE_URL, HOBBY_CATEGORIES } from '../utils/constants';
 import { showToast } from '../utils/toast';
 import PhotoUpload from '../components/ui/PhotoUpload';
 import Navbar from '../components/ui/Navbar';
 import { ProfileProgress } from '../ProfileProgress';
 import SocialShare from '../SocialShare';
-import WelcomeTour from './WelcomeTour';
 
 export default function Profile() {
   const { token, authFetch } = useAuth();
@@ -28,7 +27,7 @@ export default function Profile() {
   const [selectedHobbies, setSelectedHobbies] = useState(new Set());
   const [photos, setPhotos] = useState(['', '', '']);
 
-  const fetchProfile = async () => {
+  const fetchProfile = useCallback(async () => {
     try {
       const userId = localStorage.getItem('userId');
       const res = await authFetch(`${API_BASE_URL}/api/users/${userId}`);
@@ -85,13 +84,13 @@ export default function Profile() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [authFetch]);
 
   useEffect(() => {
     if (!token) { navigate('/login'); return; }
     const timer = setTimeout(() => fetchProfile(), 0);
     return () => clearTimeout(timer);
-  }, [token, navigate]);
+  }, [token, navigate, fetchProfile]);
 
   const toggleHobby = (hobby) => {
     const isRemoving = selectedHobbies.has(hobby);
@@ -193,10 +192,6 @@ export default function Profile() {
           const publicUrl = (typeof window !== 'undefined' ? window.location.origin : '') + '/profile/' + userId;
           return <SocialShare url={publicUrl} />;
         })()}
-        <div style={{ marginTop: 24 }}>
-          <WelcomeTour />
-        </div>
-
         <div className="auth-card" style={{ marginBottom: '30px' }}>
           <h3 style={{ marginBottom: '20px', fontSize: '1.2rem' }}><i className="fas fa-user" style={{ color: 'var(--color-accent-warm)', marginRight: '10px' }}></i>Basic Info</h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>

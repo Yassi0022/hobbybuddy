@@ -1,8 +1,9 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import { API_BASE_URL } from '../utils/constants';
 import { showToast } from '../utils/toast';
+import { shareLink, shareToWhatsAppUrl, shareToTelegramUrl, shareToXUrl } from '../utils/share';
 import { ARCHETYPES } from '../utils/archetype';
 import Navbar from '../components/ui/Navbar';
 import EmptyState from '../components/ui/EmptyState';
@@ -143,6 +144,20 @@ export default function ProfileView() {
 
   const handleMessage = () => navigate(`/messages?with=${id}`);
 
+  const handleShareProfile = async () => {
+    const url = `${window.location.origin}/profile/${id}`;
+    const result = await shareLink({
+      title: `${profile?.name || 'Someone'} on HobbyBuddy`,
+      text: `Check out ${profile?.name || 'this person'} on HobbyBuddy — find your people by vibe, not swipes.`,
+      url,
+    });
+    if (result === 'copied') showToast('Profile link copied!', 'success');
+    else if (result === 'shared') showToast('Thanks for sharing!', 'success');
+  };
+
+  const profileShareText = `Check out ${profile?.name || 'this person'} on HobbyBuddy!`;
+  const profileShareUrl = `${typeof window !== 'undefined' ? window.location.origin : ''}/profile/${id}`;
+
   const photos = profile ? parsePhotos(profile.photosJson) : [];
   const firstPhoto = photos[0];
   const hobbyList = Array.isArray(profile?.hobbies)
@@ -187,7 +202,7 @@ export default function ProfileView() {
                 <img src={firstPhoto} alt={profile.name} style={{ width: 72, height: 72, borderRadius: '50%', objectFit: 'cover', border: '2px solid var(--color-border)' }} />
               ) : (
                 <div style={{ width: 72, height: 72, borderRadius: '50%', background: 'var(--color-accent-warm)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.8rem', fontWeight: 800 }}>
-                  {initial}
+                  {profile.name?.[0]?.toUpperCase() || '?'}
                 </div>
               )}
               <div style={{ minWidth: 0 }}>
@@ -259,6 +274,25 @@ export default function ProfileView() {
                   <i className="fas fa-user-plus" style={{ marginRight: 6 }}></i> Connect
                 </button>
               )}
+            </div>
+
+            {/* Share this profile — Web Share API + WhatsApp/Telegram/X + copy link */}
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 16, paddingTop: 16, borderTop: '1px solid var(--color-border)' }}>
+              <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--color-text-muted)', alignSelf: 'center', marginRight: 2 }}>
+                Share profile:
+              </span>
+              <button type="button" className="btn-secondary" onClick={handleShareProfile} style={{ padding: '8px 14px', fontSize: '0.8rem' }}>
+                <i className="fas fa-share-alt"></i> Share
+              </button>
+              <button type="button" className="btn-secondary" onClick={() => shareToWhatsAppUrl(profileShareText, profileShareUrl)} style={{ padding: '8px 14px', fontSize: '0.8rem' }}>
+                <i className="fab fa-whatsapp" style={{ color: '#25D366' }}></i> WhatsApp
+              </button>
+              <button type="button" className="btn-secondary" onClick={() => shareToTelegramUrl(profileShareText, profileShareUrl)} style={{ padding: '8px 14px', fontSize: '0.8rem' }}>
+                <i className="fab fa-telegram" style={{ color: '#0088cc' }}></i> Telegram
+              </button>
+              <button type="button" className="btn-secondary" onClick={() => shareToXUrl(profileShareText, profileShareUrl)} style={{ padding: '8px 14px', fontSize: '0.8rem' }}>
+                <i className="fab fa-x-twitter"></i> X
+              </button>
             </div>
           </div>
         )}

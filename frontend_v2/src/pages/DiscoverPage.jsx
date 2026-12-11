@@ -1,6 +1,6 @@
 import { useState, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import useLocation from '../hooks/useLocation';
 import useDiscover from '../hooks/useDiscover';
 import PeopleCard from '../components/discover/PeopleCard';

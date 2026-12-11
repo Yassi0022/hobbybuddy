@@ -71,4 +71,27 @@ public class InviteController {
                 "expiresAt", invite.getExpiry().toString()
         ));
     }
+
+    /**
+     * Referral stats for the authenticated user, used by the Invite Friends
+     * page (counter + progress badges). Counts come from the server — no
+     * client-side guessing. {@code invitesJoined} counts friends who
+     * registered with one of this user's tokens; {@code referralCount} is
+     * the same number as stored on the user (kept in sync at registration).
+     */
+    @GetMapping("/stats")
+    public ResponseEntity<?> stats(Authentication auth) {
+        User inviter = userRepository.findByEmail(auth.getName())
+                .orElseThrow(() -> new IllegalStateException("Authenticated user not found"));
+
+        long invitesSent = inviteTokenRepository.countByInviter(inviter);
+        long invitesJoined = inviteTokenRepository.countByInviterAndUsed(inviter, true);
+
+        return ResponseEntity.ok(Map.of(
+                "referralCount", inviter.getReferralCount(),
+                "invitesSent", invitesSent,
+                "invitesJoined", invitesJoined,
+                "invitesPending", invitesSent - invitesJoined
+        ));
+    }
 }

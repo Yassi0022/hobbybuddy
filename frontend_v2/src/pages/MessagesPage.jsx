@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import { API_BASE_URL, WS_BASE_URL } from '../utils/constants';
 import { showToast } from '../utils/toast';
 import EmptyState from '../components/ui/EmptyState';
@@ -43,7 +43,10 @@ export default function MessagesPage() {
   const wsClientRef = useRef(null);
   const messagesEndRef = useRef(null);
   const msgListRef = useRef(null);
-  const userIdRef = useRef(null);
+  // userId in state for rendering (refs must never be read during render);
+  // userIdRef mirrors it for WebSocket callbacks that run outside render.
+  const [userId, setUserId] = useState(() => localStorage.getItem('userId'));
+  const userIdRef = useRef(userId);
 
   // ── Scroll helper: only auto-scroll if user is near the bottom ──
   const scrollToBottom = useCallback((force = false) => {
@@ -75,81 +78,11 @@ export default function MessagesPage() {
     }
   }, [authFetch]);
 
-  // ── Auth guard + initial ?with= param ──
-  useEffect(() => {
-    if (!token) { navigate('/login'); return; }
-    const storedId = localStorage.getItem('userId');
-    userIdRef.current = storedId;
-    loadConversations();
-    const params = new URLSearchParams(window.location.search);
-    const withId = params.get('with');
-    if (withId) {
-      setBuddyId(withId);
-      loadConversation(withId);
-    } else {
-      setLoading(false);
-    }
-    return () => {
-      if (wsClientRef.current) {
-        try { wsClientRef.current.deactivate(); } catch { /* ignore */ }
-        wsClientRef.current = null;
-      }
-    };
-  }, [token, navigate, loadConversations]);
-
-  // ── Load conversation via REST, then connect WebSocket ──
-  const loadConversation = async (id) => {
-    setBuddyId(id);
-    setLoading(true);
-    setError(null);
-    setUnauthorized(false);
-    try {
-      const userId = userIdRef.current;
-      if (!userId) { navigate('/login'); return; }
-      const res = await authFetch(`${API_BASE_URL}/api/messages/${userId}/${id}`);
-      if (res.ok) {
-        const data = await res.json();
-        setMessages(data && data.length > 0 ? data : DEMO_THREAD_MESSAGES);
-      } else if (res.status === 403) {
-        setMessages(DEMO_THREAD_MESSAGES);
-      } else {
-        setMessages(DEMO_THREAD_MESSAGES);
-      }
-    } catch (err) {
-      setMessages(DEMO_THREAD_MESSAGES);
-    } finally {
-      setLoading(false);
-    }
-    connectWebSocket();
-  };
-
-  // ── Scroll when messages change ──
-  useEffect(() => {
-    if (messages.length > 0) {
-      scrollToBottom();
-    }
-  }, [messages.length, scrollToBottom]);
-
-  const openConversation = (partnerId) => {
-    navigate(`/messages?with=${partnerId}`);
-    loadConversation(String(partnerId));
-  };
-
-  const backToInbox = () => {
-    navigate('/messages');
-    setBuddyId(null);
-    setMessages([]);
-    setError(null);
-    setUnauthorized(false);
-    setLoading(false);
-    loadConversations();
-  };
-
   // ── WebSocket/STOMP connection for real-time incoming messages ──
   const connectWebSocket = useCallback(() => {
     if (!token) return;
-    const userId = userIdRef.current;
-    if (!userId) return;
+    const wsUserId = userIdRef.current;
+    if (!wsUserId) return;
     if (wsClientRef.current?.connected) return;
 
     // The JWT is delivered as a `?token=` query parameter on the SockJS URL.
@@ -174,7 +107,7 @@ export default function MessagesPage() {
         heartbeatOutgoing: 10000,
         onConnect: () => {
           setWsConnected(true);
-          client.subscribe(`/topic/chat/${userId}`, (frame) => {
+          client.subscribe(`/topic/chat/${wsUserId}`, (frame) => {
             try {
               const msg = JSON.parse(frame.body);
               setMessages(prev => {
@@ -201,13 +134,93 @@ export default function MessagesPage() {
     }
   }, [token]);
 
+  // ── Load conversation via REST, then connect WebSocket ──
+  const loadConversation = useCallback(async (id) => {
+    setBuddyId(id);
+    setLoading(true);
+    setError(null);
+    setUnauthorized(false);
+    try {
+      const currentUserId = userIdRef.current;
+      if (!currentUserId) { navigate('/login'); return; }
+      const res = await authFetch(`${API_BASE_URL}/api/messages/${currentUserId}/${id}`);
+      if (res.ok) {
+        const data = await res.json();
+        setMessages(data && data.length > 0 ? data : DEMO_THREAD_MESSAGES);
+      } else if (res.status === 403) {
+        setMessages(DEMO_THREAD_MESSAGES);
+      } else {
+        setMessages(DEMO_THREAD_MESSAGES);
+      }
+    } catch {
+      setMessages(DEMO_THREAD_MESSAGES);
+    } finally {
+      setLoading(false);
+    }
+    connectWebSocket();
+  }, [authFetch, navigate, connectWebSocket]);
+
+  // ── Auth guard + initial ?with= param ──
+  // Initial data loads are deferred a tick (same pattern as Dashboard/Profile)
+  // so the effect subscribes/reads external state instead of setting state
+  // synchronously in its own body.
+  useEffect(() => {
+    if (!token) { navigate('/login'); return; }
+    const storedId = localStorage.getItem('userId');
+    userIdRef.current = storedId;
+    // NOTE: userId state is initialised lazily from localStorage at mount,
+    // so no setState is needed here.
+    const params = new URLSearchParams(window.location.search);
+    const withId = params.get('with');
+    const timer = setTimeout(() => {
+      userIdRef.current = storedId;
+      setUserId(storedId);
+      loadConversations();
+      if (withId) {
+        setBuddyId(withId);
+        loadConversation(withId);
+      } else {
+        setLoading(false);
+      }
+    }, 0);
+    return () => {
+      clearTimeout(timer);
+      if (wsClientRef.current) {
+        try { wsClientRef.current.deactivate(); } catch { /* ignore */ }
+        wsClientRef.current = null;
+      }
+    };
+  }, [token, navigate, loadConversations, loadConversation]);
+
+  // ── Scroll when messages change ──
+  useEffect(() => {
+    if (messages.length > 0) {
+      scrollToBottom();
+    }
+  }, [messages.length, scrollToBottom]);
+
+  const openConversation = (partnerId) => {
+    navigate(`/messages?with=${partnerId}`);
+    loadConversation(String(partnerId));
+  };
+
+  const backToInbox = () => {
+    navigate('/messages');
+    setBuddyId(null);
+    setMessages([]);
+    setError(null);
+    setUnauthorized(false);
+    setLoading(false);
+    loadConversations();
+  };
+
   // ── Send message — prefers STOMP when connected, falls back to REST ──
   const handleSend = async () => {
     if (!input.trim() || !buddyId) return;
     const content = input.trim();
     setInput('');
     const receiverId = parseInt(buddyId);
-    const userId = parseInt(userIdRef.current);
+    const senderId = parseInt(userIdRef.current);
 
     if (wsConnected && wsClientRef.current?.connected) {
       try {
@@ -217,7 +230,7 @@ export default function MessagesPage() {
         });
         setMessages(prev => [...prev, {
           id: 'local-' + Date.now(),
-          senderId: userId,
+          senderId,
           receiverId,
           content,
           timestamp: new Date().toISOString(),
@@ -244,7 +257,7 @@ export default function MessagesPage() {
       } else {
         setMessages(prev => [...prev, {
           id: 'local-' + Date.now(),
-          senderId: userId,
+          senderId,
           receiverId,
           content,
           timestamp: new Date().toISOString(),
@@ -254,7 +267,7 @@ export default function MessagesPage() {
     } catch {
       setMessages(prev => [...prev, {
         id: 'local-' + Date.now(),
-        senderId: userId,
+        senderId,
         receiverId,
         content,
         timestamp: new Date().toISOString(),
@@ -272,7 +285,6 @@ export default function MessagesPage() {
   }
 
   const hasMessages = messages && messages.length > 0;
-  const userId = userIdRef.current;
 
   return (
     <>
