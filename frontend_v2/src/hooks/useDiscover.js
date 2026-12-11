@@ -9,6 +9,20 @@ import { DEMO_PEOPLE } from '../utils/demoData';
  * Handles loading, error, and fallback states.
  * Re-fetches when city or auth token changes.
  */
+
+// When the API has no people for the area, demo people are shown instead.
+// Put people from the user's city first so a Rome user sees Rome people
+// before Milan ones (previously the demo list was all Milan).
+const preferCity = (list, city) => {
+  if (!city) return list;
+  const wanted = city.trim().toLowerCase();
+  return [...list].sort((a, b) => {
+    const aMatch = (a.city || '').trim().toLowerCase() === wanted ? 0 : 1;
+    const bMatch = (b.city || '').trim().toLowerCase() === wanted ? 0 : 1;
+    return aMatch - bMatch;
+  });
+};
+
 export default function useDiscover(city, buildParams) {
   const { authFetch } = useAuth();
   const [data, setData] = useState(null);
@@ -28,15 +42,15 @@ export default function useDiscover(city, buildParams) {
       if (json.people && json.people.length > 0) {
         setData(json);
       } else {
-        setData({ ...json, people: DEMO_PEOPLE });
+        setData({ ...json, people: preferCity(DEMO_PEOPLE, city) });
       }
     } catch (err) {
       setError(err?.message || 'Failed to load discover');
-      setData({ people: DEMO_PEOPLE, eventTeasers: [], suggestions: null });
+      setData({ people: preferCity(DEMO_PEOPLE, city), eventTeasers: [], suggestions: null });
     } finally {
       setLoading(false);
     }
-  }, [authFetch, buildParams]);
+  }, [authFetch, buildParams, city]);
 
   useEffect(() => {
     const timer = setTimeout(() => fetchDiscover(), 0);
