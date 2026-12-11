@@ -2,7 +2,7 @@
 -- This migration creates the core tables used by the application.
 
 CREATE TABLE users (
-    id AUTO_INCREMENT PRIMARY KEY,
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(255),
     password VARCHAR(255),
     email VARCHAR(255) NOT NULL UNIQUE,
@@ -27,44 +27,44 @@ CREATE TABLE users (
 );
 
 CREATE TABLE password_reset_tokens (
-    id AUTO_INCREMENT PRIMARY KEY,
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     token_hash VARCHAR(255) NOT NULL,
     user_id BIGINT NOT NULL UNIQUE,
-    expiry TIMESTAMP WITHOUT TIME ZONE NOT NULL,
+    expiry TIMESTAMP NOT NULL,
     CONSTRAINT fk_prt_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
 -- Additional tables (simplified) for other entities – these can be expanded later.
 CREATE TABLE posts (
-    id AUTO_INCREMENT PRIMARY KEY,
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     author_id BIGINT NOT NULL,
     content TEXT,
-    created_at TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_post_author FOREIGN KEY (author_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
 CREATE TABLE events (
-    id AUTO_INCREMENT PRIMARY KEY,
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     created_by_id BIGINT NOT NULL,
     title VARCHAR(255),
     description TEXT,
-    start_time TIMESTAMP WITHOUT TIME ZONE,
-    end_time TIMESTAMP WITHOUT TIME ZONE,
+    start_time TIMESTAMP,
+    end_time TIMESTAMP,
     CONSTRAINT fk_event_creator FOREIGN KEY (created_by_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
 CREATE TABLE messages (
-    id AUTO_INCREMENT PRIMARY KEY,
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     sender_id BIGINT NOT NULL,
     receiver_id BIGINT NOT NULL,
     content TEXT,
-    sent_at TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    sent_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_msg_sender FOREIGN KEY (sender_id) REFERENCES users(id) ON DELETE CASCADE,
     CONSTRAINT fk_msg_receiver FOREIGN KEY (receiver_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
 CREATE TABLE hobbies (
-    id AUTO_INCREMENT PRIMARY KEY,
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     user_id BIGINT NOT NULL,
     name VARCHAR(255),
     CONSTRAINT fk_hobby_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
