@@ -111,6 +111,10 @@ public class DiscoverController {
         int effectiveOffset = Math.max(offset, 0);
 
         final User discoverUser = currentUser; // effectively final for lambda
+        // All users, fetched once: used both for candidate ranking and for
+        // the "active users in city" suggestion count below (which must also
+        // work for users who have not completed the quiz yet).
+        List<User> allUsers = userRepository.findAll();
         if (discoverUser != null && discoverUser.getOpenness() != null) {
             // Build exclusion set: self + users with active (PENDING or CONFIRMED) match requests
             Set<Long> excludedIds = new HashSet<>();
@@ -121,7 +125,7 @@ public class DiscoverController {
                 logger.warn("[Discover] Could not query active matches: {}", e.getMessage());
             }
 
-            List<User> candidates = userRepository.findAll().stream()
+            List<User> candidates = allUsers.stream()
                     .filter(u -> !excludedIds.contains(u.getId()))
                     .filter(u -> u.getOpenness() != null)
                     .collect(Collectors.toList());
@@ -151,7 +155,7 @@ public class DiscoverController {
         response.setEventTeasers(teasers);
 
         // ── Suggestions ──
-        SuggestionsDTO suggestions = buildSuggestions(resolvedCity);
+        SuggestionsDTO suggestions = buildSuggestions(resolvedCity, allUsers);
         response.setSuggestions(suggestions);
 
         logger.info("[Discover] city={} | people={} | teasers={}",
@@ -198,15 +202,22 @@ public class DiscoverController {
 
     // ── Local suggestions ──
 
-    private SuggestionsDTO buildSuggestions(String city) {
+    private SuggestionsDTO buildSuggestions(String city, List<User> allUsers) {
         int activeUsers = 0;
         int upcomingEvents = 0;
         String trendingHobby = null;
 
-        try {
-            activeUsers = eventRepository.countDistinctUsersInCity(city);
-        } catch (Exception e) {
-            logger.debug("[Discover] Could not count active users: {}", e.getMessage());
+        // Active users = people who completed the quiz and are in this city.
+        // Cities are compared normalized ("Roma" and "Rome" are the same
+        // city) because profiles store the city as typed by the user.
+        // (Previously this counted distinct event creators by exact venue
+        // text, so it said 0 even when quiz-completed users existed here.)
+        if (allUsers != null && city != null) {
+            for (User u : allUsers) {
+                if (u.getOpenness() != null && city.equals(locationService.normalizeCity(u.getCity()))) {
+                    activeUsers++;
+                }
+            }
         }
 
         try {
