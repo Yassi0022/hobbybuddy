@@ -4,6 +4,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
+import org.springframework.test.context.ActiveProfiles;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -12,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * must not attempt SMTP connections and must complete safely.
  */
 @SpringBootTest(properties = "EMAIL_ENABLED=false")
+@ActiveProfiles("test")
 class EmailDisabledStartupTest {
 
     @Test
