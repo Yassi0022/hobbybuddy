@@ -1,7 +1,7 @@
 # HobbyBuddy CI — lint, build and tests on every push / pull request.
-# The backend job runs the full Maven test suite (including the
-# InviteReferralIT, MessageControllerIT and ActivityControllerIT suites)
-# outside the sandbox, where Maven Central is reachable.
+# The backend job runs the full Maven suite with `mvn verify`: unit tests
+# (surefire) AND the 13 *IT integration suites (failsafe). `mvn test`
+# only ran surefire, so the *IT suites silently never ran.
 name: CI
 
 on:
@@ -34,7 +34,7 @@ jobs:
       - run: npm test
 
   backend:
-    name: Backend (Maven tests)
+    name: Backend (Maven verify)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -64,4 +64,4 @@ jobs:
       - run: npm run build
         working-directory: frontend_v2
       - run: mkdir -p src/main/resources/static && cp -r ../frontend_v2/dist/* src/main/resources/static/
-      - run: mvn -B test
+      - run: mvn -B verify
