@@ -155,7 +155,7 @@ export default function Help() {
           </div>
           <ul style={{ paddingLeft: '1.5rem', color: '#475569', lineHeight: 1.8, fontSize: '0.95rem' }}>
             <li><strong>Kindness First:</strong> Treat everyone with mutual respect, warmth, and open-mindedness.</li>
-            <li><strong>Authentic Profiles:</strong> Use your real hobbies and sincere answers to ensure high-compatibility matches.</li>
+            <li><strong>Authentic Profiles:</strong> Use your real hobbies and sincere answers to ensure great matches.</li>
             <li><strong>Zero Tolerance:</strong> Spam, harassment, discrimination, or hate speech result in immediate account termination.</li>
             <li><strong>Meet Safely:</strong> For your first in-person hangouts, pick public spaces like cozy cafes, parks, or group events.</li>
           </ul>
