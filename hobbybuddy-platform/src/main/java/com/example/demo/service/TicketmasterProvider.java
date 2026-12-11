@@ -3,12 +3,15 @@ package com.example.demo.service;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.web.client.RestTemplateBuilder;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
 
+import java.time.Duration;
 import java.util.*;
 
 /**
@@ -18,8 +21,14 @@ import java.util.*;
  * If the key is blank, {@link #isConfigured()} returns false and the caller
  * silently skips external events.
  *
- * Responses are cached 30 minutes via Spring Cache to stay within the
- * Ticketmaster free-tier rate limit (5 000 requests / day).
+ * Responses are cached via Spring Cache ("external-events", real 30-min
+ * TTL enforced by the Caffeine CacheManager — see CacheConfig) to stay
+ * within the Ticketmaster free-tier rate limit (5 000 requests / day).
+ *
+ * <p>NOTE: {@link #isConfigured()} is false in production until someone
+ * sets TICKETMASTER_API_KEY — render.yaml declares no such variable.
+ * Creating the key is a manual step for the owner (P1 item 11); this code
+ * deliberately does not invent or embed one.
  *
  * API docs: https://developer.ticketmaster.com/products-and-docs/apis/discovery-api/v2/
  */
@@ -29,10 +38,26 @@ public class TicketmasterProvider implements ExternalEventsProvider {
     private static final Logger logger = LoggerFactory.getLogger(TicketmasterProvider.class);
     private static final String BASE_URL = "https://app.ticketmaster.com/discovery/v2/events.json";
 
+    /** Connect / read timeouts: the old RestTemplate had none, so a hung
+     * Ticketmaster call could park a request thread indefinitely. */
+    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(3);
+    private static final Duration READ_TIMEOUT = Duration.ofSeconds(5);
+
     @Value("${ticketmaster.api.key:}")
     private String apiKey;
 
-    private final RestTemplate restTemplate = new RestTemplate();
+    private final RestTemplate restTemplate;
+
+    public TicketmasterProvider(RestTemplateBuilder restTemplateBuilder) {
+        this.restTemplate = restTemplateBuilder
+                .requestFactory(() -> {
+                    SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+                    factory.setConnectTimeout(CONNECT_TIMEOUT);
+                    factory.setReadTimeout(READ_TIMEOUT);
+                    return factory;
+                })
+                .build();
+    }
 
     @Override
     public boolean isConfigured() {
