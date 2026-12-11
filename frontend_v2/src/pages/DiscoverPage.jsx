@@ -133,7 +133,7 @@ export default function DiscoverPage() {
                 onClick={handleSetCity}
                 style={{ cursor: 'pointer', fontSize: '0.9rem', fontWeight: 600 }}
               >
-                {city || 'Set your city'}
+                {exploreAll ? 'Everywhere' : city || 'Set your city'}
               </span>
             )}
           </div> {/* .location-pill */}

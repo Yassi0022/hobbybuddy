@@ -45,14 +45,26 @@ export default function InviteFriends() {
 
   /** Real invite totals from the server (null until loaded / on error). */
   const loadStats = useCallback(async () => {
-    try {
-      const res = await authFetch(`${API_BASE_URL}/api/invites/stats`);
-      if (!res.ok) return;
-      const data = await res.json();
-      if (typeof data?.invitesJoined === 'number') setServerStats(data);
-    } catch {
-      /* backend unreachable or old deploy — local counter stays the fallback */
+    // One retry: right after a deploy the backend can be cold and the
+    // first call fails, which used to leave the misleading "sign in"
+    // fallback text on screen for a user who IS signed in.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      let res;
+      try {
+        res = await authFetch(`${API_BASE_URL}/api/invites/stats`);
+      } catch {
+        res = null;
+      }
+      if (res && res.ok) {
+        const data = await res.json().catch(() => null);
+        if (typeof data?.invitesJoined === 'number') setServerStats(data);
+        return;
+      }
+      // 401/404 are not transient — only retry a 503 / network failure.
+      if (res && res.status !== 503) return;
+      if (attempt === 0) await new Promise((r) => setTimeout(r, 1500));
     }
+    /* backend unreachable — local counter stays the fallback */
   }, [authFetch]);
 
   useEffect(() => {
@@ -262,7 +274,7 @@ export default function InviteFriends() {
               <span className={styles.milestoneNote}>
                 {serverStats
                   ? `Progress counts friends who joined with your link. Shares tapped on this device: ${localShares}.`
-                  : 'Counter counts shares tapped on this device only — server totals will appear once you’re signed in and the latest backend is live.'}
+                  : 'Server totals couldn’t be loaded — check your connection and refresh to see them. Shares below are counted on this device only.'}
               </span>
             </p>
             <div className={styles.badges}>

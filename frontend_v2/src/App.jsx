@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from './context/AuthContext';
@@ -7,28 +7,59 @@ import ErrorBoundary from './ErrorBoundary';
 import Landing from './pages/Landing';
 // Route-level code-splitting: Landing stays in the initial bundle, every
 // other page is lazy-loaded so the first chunk stays under the 500 kB warning.
-const Login = lazy(() => import('./pages/Login'));
-const Register = lazy(() => import('./pages/Register'));
-const Quiz = lazy(() => import('./pages/Quiz'));
-const Dashboard = lazy(() => import('./pages/Dashboard'));
-const DiscoverPage = lazy(() => import('./pages/DiscoverPage'));
-const EventsPage = lazy(() => import('./pages/EventsPage'));
-const Profile = lazy(() => import('./pages/Profile'));
-const Privacy = lazy(() => import('./pages/Privacy'));
-const Terms = lazy(() => import('./pages/Terms'));
-const MessagesPage = lazy(() => import('./pages/MessagesPage'));
-const ProfileView = lazy(() => import('./pages/ProfileView'));
-const MatchesPage = lazy(() => import('./pages/MatchesPage'));
-const VerifyEmail = lazy(() => import('./pages/VerifyEmail'));
-const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
-const ResetPassword = lazy(() => import('./pages/ResetPassword'));
-const FAQ = lazy(() => import('./pages/FAQ'));
-const Help = lazy(() => import('./pages/Help'));
-const Contact = lazy(() => import('./pages/Contact'));
-const CookiePolicy = lazy(() => import('./pages/CookiePolicy'));
-const NotFound = lazy(() => import('./pages/NotFound'));
-const InviteFriends = lazy(() => import('./pages/InviteFriends'));
-const WelcomeTour = lazy(() => import('./pages/WelcomeTour'));
+// The loaders are named (not inline) so the idle preloader below can reuse
+// the exact same dynamic imports.
+const loadLogin = () => import('./pages/Login');
+const loadRegister = () => import('./pages/Register');
+const loadQuiz = () => import('./pages/Quiz');
+const loadDashboard = () => import('./pages/Dashboard');
+const loadDiscoverPage = () => import('./pages/DiscoverPage');
+const loadEventsPage = () => import('./pages/EventsPage');
+const loadProfile = () => import('./pages/Profile');
+const loadPrivacy = () => import('./pages/Privacy');
+const loadTerms = () => import('./pages/Terms');
+const loadMessagesPage = () => import('./pages/MessagesPage');
+const loadProfileView = () => import('./pages/ProfileView');
+const loadMatchesPage = () => import('./pages/MatchesPage');
+const loadVerifyEmail = () => import('./pages/VerifyEmail');
+const loadForgotPassword = () => import('./pages/ForgotPassword');
+const loadResetPassword = () => import('./pages/ResetPassword');
+const loadFAQ = () => import('./pages/FAQ');
+const loadHelp = () => import('./pages/Help');
+const loadContact = () => import('./pages/Contact');
+const loadCookiePolicy = () => import('./pages/CookiePolicy');
+const loadNotFound = () => import('./pages/NotFound');
+const loadInviteFriends = () => import('./pages/InviteFriends');
+const loadWelcomeTour = () => import('./pages/WelcomeTour');
+const Login = lazy(loadLogin);
+const Register = lazy(loadRegister);
+const Quiz = lazy(loadQuiz);
+const Dashboard = lazy(loadDashboard);
+const DiscoverPage = lazy(loadDiscoverPage);
+const EventsPage = lazy(loadEventsPage);
+const Profile = lazy(loadProfile);
+const Privacy = lazy(loadPrivacy);
+const Terms = lazy(loadTerms);
+const MessagesPage = lazy(loadMessagesPage);
+const ProfileView = lazy(loadProfileView);
+const MatchesPage = lazy(loadMatchesPage);
+const VerifyEmail = lazy(loadVerifyEmail);
+const ForgotPassword = lazy(loadForgotPassword);
+const ResetPassword = lazy(loadResetPassword);
+const FAQ = lazy(loadFAQ);
+const Help = lazy(loadHelp);
+const Contact = lazy(loadContact);
+const CookiePolicy = lazy(loadCookiePolicy);
+const NotFound = lazy(loadNotFound);
+const InviteFriends = lazy(loadInviteFriends);
+const WelcomeTour = lazy(loadWelcomeTour);
+const PAGE_LOADERS = [
+  loadLogin, loadRegister, loadQuiz, loadDashboard, loadDiscoverPage,
+  loadEventsPage, loadProfile, loadPrivacy, loadTerms, loadMessagesPage,
+  loadProfileView, loadMatchesPage, loadVerifyEmail, loadForgotPassword,
+  loadResetPassword, loadFAQ, loadHelp, loadContact, loadCookiePolicy,
+  loadNotFound, loadInviteFriends, loadWelcomeTour,
+];
 import './styles/variables.css';
 import './styles/components.css';
 import './styles/layout.css';
@@ -36,15 +67,58 @@ import './styles/pages.css';
 import './styles/responsive.css';
 import './styles/overrides.css';
 
+const PAGE_TITLES = {
+  '/': 'HobbyBuddy',
+  '/login': 'Login',
+  '/register': 'Register',
+  '/quiz': 'Quiz',
+  '/dashboard': 'Dashboard',
+  '/discover': 'Discover',
+  '/matches': 'Matches',
+  '/events': 'Events',
+  '/messages': 'Messages',
+  '/profile': 'Profile',
+  '/invite': 'Invite friends',
+  '/welcome-tour': 'Welcome tour',
+  '/faq': 'FAQ',
+  '/help': 'Help',
+  '/contact': 'Contact',
+};
+
 function PageFallback() {
+  // Name the destination: a bare spinner under the previous page's
+  // identical shell reads as "still on the old page". The label makes it
+  // obvious a new page is loading.
+  const path = window.location.pathname;
+  const title = PAGE_TITLES[path]
+    || (path.startsWith('/profile/') ? 'Profile' : 'HobbyBuddy');
   return (
-    <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh' }} role="status" aria-label="Loading page">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, justifyContent: 'center', alignItems: 'center', minHeight: '100vh' }} role="status" aria-label={`Loading ${title}`}>
       <div className="spinner-border"></div>
+      <span style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>Loading {title}…</span>
     </div>
   );
 }
 
 function App() {
+  // Preload the lazy page chunks when the browser is idle: without this,
+  // the first navigation to a page suspends on the chunk load, and React
+  // keeps showing the PREVIOUS page under the new URL until the chunk
+  // arrives — the "stale content flash" the tour saw after every
+  // navigation. With the chunks cached, navigation mounts the new page
+  // at once (its own data spinner still applies — cold backend).
+  useEffect(() => {
+    const preload = () => {
+      PAGE_LOADERS.forEach((load) => { load().catch(() => {}); });
+    };
+    if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+      const id = window.requestIdleCallback(preload, { timeout: 5000 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const t = setTimeout(preload, 2000);
+    return () => clearTimeout(t);
+  }, []);
+
   return (
     <AuthProvider>
       <BrowserRouter>

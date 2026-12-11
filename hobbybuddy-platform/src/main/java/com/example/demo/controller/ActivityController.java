@@ -42,12 +42,19 @@ public class ActivityController {
     private UserActivityRepository userActivityRepository;
 
     @PostMapping("/ping")
-    public ResponseEntity<?> ping(Authentication authentication) {
+    public ResponseEntity<?> ping(Authentication authentication,
+                                  @RequestBody(required = false) Map<String, Object> payload) {
         User currentUser = getAuthenticatedUser(authentication);
         if (currentUser == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
-        LocalDate today = LocalDate.now();
+        // "Today" is the USER's local date, not the server's: the Render
+        // server runs on UTC, so at 00:36 CET on a Saturday it is still
+        // Friday in UTC and the ping used to record Friday as active while
+        // the user's Saturday stayed inactive ("Your week" showed Friday
+        // active on a Saturday). The client sends its local date; an absent
+        // or invalid value falls back to the server date.
+        LocalDate today = resolveClientDate(payload != null ? (String) payload.get("date") : null);
         if (!userActivityRepository.existsByUserIdAndActiveDate(currentUser.getId(), today)) {
             userActivityRepository.save(new UserActivity(currentUser.getId(), today));
         }
@@ -55,7 +62,8 @@ public class ActivityController {
     }
 
     @GetMapping("/streak")
-    public ResponseEntity<?> getStreak(Authentication authentication) {
+    public ResponseEntity<?> getStreak(Authentication authentication,
+                                       @RequestParam(required = false) String date) {
         User currentUser = getAuthenticatedUser(authentication);
         if (currentUser == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
@@ -67,7 +75,9 @@ public class ActivityController {
             days.add(a.getActiveDate());
         }
 
-        LocalDate today = LocalDate.now();
+        // Same client-local "today" as /ping (see above): the week window
+        // and the streak cursor must use the user's date, not UTC.
+        LocalDate today = resolveClientDate(date);
         // Current streak: consecutive days ending today, or yesterday
         // (yesterday counts so a streak isn't lost before today's first ping).
         int currentStreak = 0;
@@ -104,6 +114,29 @@ public class ActivityController {
         result.put("activeDaysThisWeek", activeDaysThisWeek);
         result.put("source", "server");
         return ResponseEntity.ok(result);
+    }
+
+    /**
+     * Resolve "today" from the client-supplied local date (YYYY-MM-DD).
+     * Accepts the date only when it parses and is within one day of the
+     * server date in either direction — that covers every real timezone
+     * offset (UTC-12..UTC+14) while preventing backdated or far-future
+     * dates. Anything else falls back to the server date.
+     */
+    private LocalDate resolveClientDate(String dateStr) {
+        if (dateStr != null && !dateStr.isBlank()) {
+            try {
+                LocalDate parsed = LocalDate.parse(dateStr.trim());
+                LocalDate serverToday = LocalDate.now();
+                if (!parsed.isBefore(serverToday.minusDays(1))
+                        && !parsed.isAfter(serverToday.plusDays(1))) {
+                    return parsed;
+                }
+            } catch (Exception e) {
+                // Fall through to the server date.
+            }
+        }
+        return LocalDate.now();
     }
 
     private User getAuthenticatedUser(Authentication authentication) {

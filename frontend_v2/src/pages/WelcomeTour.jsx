@@ -5,7 +5,23 @@ import { API_BASE_URL } from '../utils/constants';
 import Navbar from '../components/ui/Navbar';
 import styles from '../styles/welcome-tour.module.css';
 
-const DONE_KEY = 'hb_onboarding_done';
+/**
+ * Dismissal flags are PER ACCOUNT, not per device: the old shared
+ * 'hb_onboarding_done' flag leaked across accounts on the same browser —
+ * a previous account's skip/finish made a brand-new account's tour claim
+ * "You skipped the tour" before the user did anything. The done flag and
+ * the skipped flag are also separate now: finishing the tour used to set
+ * the same flag the "skipped" copy reads, so a finished tour looked
+ * skipped on revisit.
+ */
+function doneKey() {
+  const id = localStorage.getItem('userId');
+  return id ? `hb_onboarding_done_${id}` : 'hb_onboarding_done';
+}
+function skippedKey() {
+  const id = localStorage.getItem('userId');
+  return id ? `hb_onboarding_skipped_${id}` : 'hb_onboarding_skipped';
+}
 
 /**
  * WelcomeTour — 3-step onboarding shown after the quiz.
@@ -72,19 +88,28 @@ export default function WelcomeTour() {
   // Steps verified against the server profile — never from click tracking.
   const [doneSteps, setDoneSteps] = useState([]);
   const [verifying, setVerifying] = useState(true);
+  // Shown while the first verification drags on (cold backend): the tour
+  // used to sit at "Checking your profile… 0%" for ~20s with no clue.
+  const [slowWait, setSlowWait] = useState(false);
   const [skipped, setSkipped] = useState(
-    () => localStorage.getItem(DONE_KEY) === '1'
+    () => localStorage.getItem(skippedKey()) === '1'
   );
 
   const verifyCompletion = useCallback(async () => {
     setVerifying(true);
+    setSlowWait(false);
+    const slowTimer = setTimeout(() => setSlowWait(true), 8000);
     try {
       const res = await authFetch(`${API_BASE_URL}/api/users/me`);
       if (!res.ok) { setVerifying(false); return; }
       const profile = await res.json();
+      // Update the steps as soon as the profile answers, before the second
+      // call: on a cold backend the first call alone can take ~20s, and
+      // holding the progress at 0% for all of it looks stuck.
       const verified = [];
       if (hasPhoto(profile) && profile?.personalityTagline?.trim()) verified.push(0);
       if (hobbyCount(profile) >= 3) verified.push(1);
+      setDoneSteps(verified);
       // Step 3 proxy: the user has discovered people and sent at least one
       // match request. Best-effort — a failed lookup leaves the step open.
       try {
@@ -93,16 +118,18 @@ export default function WelcomeTour() {
           const reqData = await reqRes.json();
           if (Array.isArray(reqData.matchRequests) && reqData.matchRequests.length > 0) {
             verified.push(2);
+            setDoneSteps([...verified]);
           }
         }
       } catch { /* step stays open; the tour still works */ }
-      setDoneSteps(verified);
       if (verified.length >= ONBOARDING_STEPS.length) {
-        localStorage.setItem(DONE_KEY, '1');
+        localStorage.setItem(doneKey(), '1');
       }
     } catch {
       /* Offline / server down: steps stay open rather than faking Done. */
     } finally {
+      clearTimeout(slowTimer);
+      setSlowWait(false);
       setVerifying(false);
     }
   }, [authFetch]);
@@ -117,13 +144,14 @@ export default function WelcomeTour() {
   const progress = Math.round((doneCount / ONBOARDING_STEPS.length) * 100);
 
   const handleSkip = () => {
-    localStorage.setItem(DONE_KEY, '1');
+    localStorage.setItem(doneKey(), '1');
+    localStorage.setItem(skippedKey(), '1');
     setSkipped(true);
     navigate('/dashboard');
   };
 
   const handleFinish = () => {
-    localStorage.setItem(DONE_KEY, '1');
+    localStorage.setItem(doneKey(), '1');
     navigate('/discover');
   };
 
@@ -134,10 +162,11 @@ export default function WelcomeTour() {
     navigate('/dashboard');
   };
 
-  // Redo only clears the dismissal flag so the tour shows again. Steps are
+  // Redo only clears the dismissal flags so the tour shows again. Steps are
   // server-verified, so completed profile work still shows as done — it is.
   const handleRedo = () => {
-    localStorage.removeItem(DONE_KEY);
+    localStorage.removeItem(doneKey());
+    localStorage.removeItem(skippedKey());
     setSkipped(false);
   };
 
@@ -185,6 +214,7 @@ export default function WelcomeTour() {
         {verifying && !allDone && (
           <p style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)', margin: '0 0 12px' }}>
             Checking your profile…
+            {slowWait && ' Still waking up the server — this can take a few seconds on the free plan.'}
           </p>
         )}
 
