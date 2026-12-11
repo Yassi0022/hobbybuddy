@@ -1,0 +1,348 @@
+/* =========================================================================
+   WELCOME TOUR — Sunset Vibe redesign (v3)
+   Shares the landing direction: warm gradient signature, glass cards,
+   pill labels, big display type. All logic stays in WelcomeTour.jsx.
+   ========================================================================= */
+
+@keyframes fadeSlideUp {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes floatY {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+@keyframes orbDrift {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(20px, -14px) scale(1.06); }
+}
+
+.page {
+  min-height: 100vh;
+  background:
+    radial-gradient(560px 380px at 90% -5%, rgba(244, 63, 94, 0.13), transparent 60%),
+    radial-gradient(520px 360px at -5% 25%, rgba(194, 65, 12, 0.11), transparent 60%),
+    var(--color-bg-base, #faf9f6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6rem 1.5rem 4rem;
+  position: relative;
+  overflow: hidden;
+}
+
+.orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(70px);
+  pointer-events: none;
+  animation: orbDrift 12s ease-in-out infinite alternate;
+}
+.orbOne {
+  width: 300px; height: 300px;
+  background: rgba(244, 63, 94, 0.2);
+  top: 2%; right: 6%;
+}
+.orbTwo {
+  width: 240px; height: 240px;
+  background: rgba(217, 119, 6, 0.18);
+  bottom: 0; left: 4%;
+  animation-delay: -6s;
+}
+
+.card {
+  position: relative;
+  z-index: 1;
+  max-width: 600px;
+  width: 100%;
+  background: #fff;
+  border-radius: 28px;
+  padding: 2.75rem 2.5rem;
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  box-shadow: 0 28px 70px -24px rgba(194, 65, 12, 0.28);
+  overflow: hidden;
+  animation: fadeSlideUp 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.card::before {
+  content: "";
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 6px;
+  background: var(--gradient-primary);
+}
+
+.eyebrow {
+  display: inline-block;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, rgba(194, 65, 12, 0.08), rgba(244, 63, 94, 0.07));
+  border: 1px solid rgba(194, 65, 12, 0.14);
+  color: var(--color-primary, #c2410c);
+  font-size: 0.76rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  margin-bottom: 0.9rem;
+}
+
+.title {
+  font-size: clamp(1.7rem, 5vw, 2.1rem);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  color: var(--color-ink, #1a1a2e);
+  line-height: 1.15;
+  margin-bottom: 0.6rem;
+}
+.titleAccent {
+  background: var(--gradient-primary);
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.subtitle {
+  color: var(--color-text-muted, #64748b);
+  font-size: 1rem;
+  line-height: 1.65;
+  margin-bottom: 1.75rem;
+}
+
+/* ── Progress ──────────────────────────────────────────────────────────── */
+
+.progressWrap { margin-bottom: 2rem; }
+.progressLabelRow {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--color-text-muted);
+  margin-bottom: 8px;
+}
+.progressLabelRow strong {
+  color: var(--color-primary, #c2410c);
+}
+.progressTrack {
+  height: 10px;
+  border-radius: 999px;
+  background: #eef2f7;
+  overflow: hidden;
+}
+.progressFill {
+  height: 100%;
+  background: var(--gradient-primary);
+  border-radius: 999px;
+  transition: width 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ── Steps ─────────────────────────────────────────────────────────────── */
+
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 2rem;
+}
+
+.step {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  border: 1.5px solid var(--color-border, #e2e8f0);
+  background: #f8fafc;
+  border-radius: 20px;
+  padding: 16px;
+  transition: border-color 0.25s ease, background 0.25s ease, transform 0.25s ease;
+  animation: fadeSlideUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.step:hover {
+  transform: translateY(-2px);
+  border-color: rgba(194, 65, 12, 0.3);
+  background: #fff;
+}
+.stepDone {
+  border-color: rgba(5, 150, 105, 0.35);
+  background: linear-gradient(135deg, #f0fdf4, #ecfdf5);
+}
+
+.stepIcon {
+  width: 52px; height: 52px;
+  border-radius: 16px;
+  flex-shrink: 0;
+  background: var(--gradient-primary);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
+  box-shadow: 0 10px 22px -8px rgba(194, 65, 12, 0.5);
+  position: relative;
+}
+.stepNumber {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  width: 22px; height: 22px;
+  border-radius: 50%;
+  background: var(--color-ink, #1a1a2e);
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #fff;
+}
+.stepIconDone {
+  background: linear-gradient(135deg, #059669, #10b981);
+  box-shadow: 0 10px 22px -8px rgba(5, 150, 105, 0.55);
+}
+
+.stepBody { flex: 1; min-width: 0; }
+.stepTitle {
+  font-weight: 800;
+  font-size: 0.98rem;
+  color: var(--color-ink, #1a1a2e);
+  letter-spacing: -0.01em;
+}
+.stepTitleDone {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #047857;
+}
+.stepDesc {
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+  margin-top: 3px;
+  line-height: 1.5;
+}
+
+.stepCta {
+  padding: 10px 16px;
+  font-size: 0.82rem;
+  white-space: nowrap;
+  border-radius: var(--radius-pill);
+  background: var(--gradient-primary);
+  color: #fff;
+  border: none;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  box-shadow: 0 6px 16px rgba(194, 65, 12, 0.3);
+  transition: all 0.2s ease;
+}
+.stepCta:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 22px rgba(194, 65, 12, 0.38);
+  color: #fff;
+}
+
+/* ── Actions ───────────────────────────────────────────────────────────── */
+
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.btnPrimary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px 28px;
+  border-radius: var(--radius-pill);
+  background: var(--gradient-primary);
+  color: #fff;
+  border: none;
+  font-size: 0.95rem;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  text-decoration: none;
+  box-shadow: 0 10px 26px rgba(194, 65, 12, 0.35);
+  transition: all 0.2s ease;
+}
+.btnPrimary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 14px 32px rgba(244, 63, 94, 0.4);
+  color: #fff;
+}
+.btnPrimary i { transition: transform 0.2s ease; }
+.btnPrimary:hover i { transform: translateX(3px); }
+.btnSecondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px 22px;
+  border-radius: var(--radius-pill);
+  background: #fff;
+  color: var(--color-ink, #1a1a2e);
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  font-size: 0.92rem;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  text-decoration: none;
+  transition: all 0.2s ease;
+}
+.btnSecondary:hover {
+  border-color: rgba(194, 65, 12, 0.35);
+  color: var(--color-primary, #c2410c);
+}
+
+/* ── Completion celebration ────────────────────────────────────────────── */
+
+.celebration {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, rgba(5, 150, 105, 0.08), rgba(16, 185, 129, 0.06));
+  border: 1px solid rgba(5, 150, 105, 0.2);
+  margin-bottom: 1.75rem;
+  animation: floatY 4s ease-in-out infinite;
+}
+.celebrationIcon {
+  width: 44px; height: 44px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #059669, #10b981);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
+  flex-shrink: 0;
+}
+.celebrationText {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #065f46;
+  line-height: 1.45;
+}
+.celebrationText span {
+  display: block;
+  font-weight: 500;
+  color: #047857;
+  font-size: 0.82rem;
+}
+
+/* ── Responsive ────────────────────────────────────────────────────────── */
+
+@media (max-width: 640px) {
+  .page { padding: 5rem 1rem 3rem; }
+  .card { padding: 2rem 1.4rem; border-radius: 24px; }
+  .step { padding: 14px 12px; gap: 12px; }
+  .stepIcon { width: 46px; height: 46px; }
+  .stepCta { padding: 9px 12px; font-size: 0.78rem; }
+  .actions { flex-direction: column; }
+  .actions > * { width: 100%; }
+}
