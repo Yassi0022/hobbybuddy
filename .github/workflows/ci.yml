@@ -1,0 +1,67 @@
+# HobbyBuddy CI — lint, build and tests on every push / pull request.
+# The backend job runs the full Maven test suite (including the
+# InviteReferralIT, MessageControllerIT and ActivityControllerIT suites)
+# outside the sandbox, where Maven Central is reachable.
+name: CI
+
+on:
+  push:
+    branches: [main, 'improve/**']
+  pull_request:
+    branches: [main]
+
+jobs:
+  frontend:
+    name: Frontend (lint, build, test)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend_v2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          # Node 22: vitest 5 bundles undici 7, which reads
+          # zlib.constants.ZSTD_d_windowLogMax at import time — missing on
+          # Node 20, where every test worker crashed before running a test
+          # (CI run 48833525828). Node 22.13+ is also in vitest 5's engines.
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend_v2/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - run: npm test
+
+  backend:
+    name: Backend (Maven tests)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: hobbybuddy-platform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: 21
+          distribution: temurin
+          cache: maven
+      # NOTE: .mvn/wrapper/maven-wrapper.properties is not yet in the repo
+      # (generate it with `mvn wrapper:wrapper -Dmaven=3.9.9` from this
+      # directory). Until then, run Maven directly instead of ./mvnw.
+      # QuizPageTests asserts the React SPA shell is served from
+      # src/main/resources/static/, so build the frontend and copy its
+      # dist output there first (same as render.yaml's buildCommand).
+      # Without this, /quiz and /dashboard return no SPA shell and the
+      # tests fail (CI run 48850538086).
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend_v2/package-lock.json
+      - run: npm ci
+        working-directory: frontend_v2
+      - run: npm run build
+        working-directory: frontend_v2
+      - run: mkdir -p src/main/resources/static && cp -r ../frontend_v2/dist/* src/main/resources/static/
+      - run: mvn -B test

@@ -9,6 +9,26 @@ import { Client } from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
 import { DEMO_CONVERSATIONS, DEMO_THREAD_MESSAGES } from '../utils/demoData';
 
+const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024; // 5 MB, same limit as the backend
+const ALLOWED_ATTACHMENT_TYPES = ['image/', 'application/pdf'];
+
+function isAllowedAttachment(file) {
+  if (!file || !file.type) return false;
+  return ALLOWED_ATTACHMENT_TYPES.some((prefix) => file.type.startsWith(prefix));
+}
+
+function formatFileSize(bytes) {
+  if (bytes == null) return '';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function attachmentPreview(msg) {
+  if (msg.messageType === 'IMAGE') return '📷 Photo';
+  if (msg.messageType === 'FILE') return `📎 ${msg.attachmentName || 'File'}`;
+  return msg.content || '';
+}
 /**
  * MessagesPage — inbox + chat view for confirmed matches.
  *
@@ -43,6 +63,8 @@ export default function MessagesPage() {
   const wsClientRef = useRef(null);
   const messagesEndRef = useRef(null);
   const msgListRef = useRef(null);
+  const fileInputRef = useRef(null);
+  const buddyIdRef = useRef(null);
   // userId in state for rendering (refs must never be read during render);
   // userIdRef mirrors it for WebSocket callbacks that run outside render.
   const [userId, setUserId] = useState(() => localStorage.getItem('userId'));
@@ -58,6 +80,35 @@ export default function MessagesPage() {
       });
     }
   }, []);
+
+  // ── Mark a whole conversation as read (called when a thread opens) ──
+  const markConversationAsRead = useCallback(async (partnerId) => {
+    const currentUserId = userIdRef.current;
+    if (!currentUserId || !partnerId) return;
+    try {
+      await authFetch(`${API_BASE_URL}/api/messages/${currentUserId}/${partnerId}/read`, { method: 'POST' });
+      // Refresh the inbox badge counts after marking read.
+      setConversations((prev) => prev.map((c) => (
+        String(c.partnerId) === String(partnerId) ? { ...c, unreadCount: 0 } : c
+      )));
+    } catch {
+      /* read receipts are best-effort — the chat still works without them */
+    }
+  }, [authFetch]);
+
+  // ── Mark a single incoming message as read (real-time, via WebSocket) ──
+  const markMessageAsRead = useCallback(async (messageId) => {
+    if (!messageId || String(messageId).startsWith('local-')) return;
+    try {
+      const res = await authFetch(`${API_BASE_URL}/api/messages/${messageId}/read`, { method: 'POST' });
+      if (res.ok) {
+        const updated = await res.json();
+        setMessages((prev) => prev.map((m) => (m.id === updated.id ? updated : m)));
+      }
+    } catch {
+      /* best-effort */
+    }
+  }, [authFetch]);
 
   // ── Load inbox ──
   const loadConversations = useCallback(async () => {
@@ -120,6 +171,15 @@ export default function MessagesPage() {
                 });
                 return next;
               });
+              // Incoming message in the open thread: mark it read right away
+              // so the sender sees ✓✓, and clear the inbox badge.
+              if (String(msg.senderId) === String(buddyIdRef.current)
+                && String(msg.receiverId) === String(wsUserId)) {
+                markMessageAsRead(msg.id);
+                setConversations((prev) => prev.map((c) => (
+                  String(c.partnerId) === String(msg.senderId) ? { ...c, unreadCount: 0 } : c
+                )));
+              }
             } catch (e) { console.error('[WS] parse error:', e); }
           });
           wsClientRef.current = client;
@@ -132,11 +192,12 @@ export default function MessagesPage() {
     } catch (e) {
       console.error('[WS] connect failed:', e);
     }
-  }, [token]);
+  }, [token, markMessageAsRead]);
 
   // ── Load conversation via REST, then connect WebSocket ──
   const loadConversation = useCallback(async (id) => {
     setBuddyId(id);
+    buddyIdRef.current = id;
     setLoading(true);
     setError(null);
     setUnauthorized(false);
@@ -147,6 +208,8 @@ export default function MessagesPage() {
       if (res.ok) {
         const data = await res.json();
         setMessages(data && data.length > 0 ? data : DEMO_THREAD_MESSAGES);
+        // Opening the thread marks the partner's messages as read.
+        markConversationAsRead(id);
       } else if (res.status === 403) {
         setMessages(DEMO_THREAD_MESSAGES);
       } else {
@@ -158,7 +221,7 @@ export default function MessagesPage() {
       setLoading(false);
     }
     connectWebSocket();
-  }, [authFetch, navigate, connectWebSocket]);
+  }, [authFetch, navigate, connectWebSocket, markConversationAsRead]);
 
   // ── Auth guard + initial ?with= param ──
   // Initial data loads are deferred a tick (same pattern as Dashboard/Profile)
@@ -207,11 +270,54 @@ export default function MessagesPage() {
   const backToInbox = () => {
     navigate('/messages');
     setBuddyId(null);
+    buddyIdRef.current = null;
     setMessages([]);
     setError(null);
     setUnauthorized(false);
     setLoading(false);
     loadConversations();
+  };
+
+  // ── Send an attachment (image or PDF, max 5 MB) ──
+  // NOTE: the backend returns 501 until Cloudinary storage is configured —
+  // the file is validated locally first, then the server validates it again.
+  // No file is ever "pretend-uploaded": on 501 the user is told plainly.
+  const handleFileSelect = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || !buddyId) return;
+    if (!isAllowedAttachment(file)) {
+      showToast('Only images and PDF files are allowed', 'error');
+      return;
+    }
+    if (file.size > MAX_ATTACHMENT_BYTES) {
+      showToast('File too large — max 5 MB', 'error');
+      return;
+    }
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('receiverId', String(parseInt(buddyId)));
+    try {
+      const res = await authFetch(`${API_BASE_URL}/api/messages/attachment`, {
+        method: 'POST',
+        body: formData,
+      });
+      if (res.ok) {
+        const saved = await res.json();
+        setMessages((prev) => [...prev, saved]);
+        showToast('Attachment sent!', 'success');
+      } else if (res.status === 501) {
+        showToast('Attachments aren’t set up yet — photo storage is not configured', 'error');
+      } else if (res.status === 403) {
+        setUnauthorized(true);
+        showToast('You can only message people you’re matched with', 'error');
+      } else {
+        const data = await res.json().catch(() => ({}));
+        showToast(data.error || 'Couldn’t send the file', 'error');
+      }
+    } catch {
+      showToast('Couldn’t send the file — check your connection', 'error');
+    }
   };
 
   // ── Send message — prefers STOMP when connected, falls back to REST ──
@@ -328,11 +434,12 @@ export default function MessagesPage() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 {conversations.map(conv => {
                   const last = conv.lastMessage;
-                  const preview = last?.content || '';
+                  const preview = last ? attachmentPreview(last) : '';
                   const time = last?.timestamp
                     ? new Date(last.timestamp).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
                     : '';
                   const isMe = last && String(last.senderId) === String(userId);
+                  const unread = Number(conv.unreadCount || 0);
                   return (
                     <button
                       key={conv.partnerId}
@@ -352,6 +459,16 @@ export default function MessagesPage() {
                         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
                           <span style={{ fontWeight: 700, fontSize: '0.92rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                             {conv.partnerName}
+                            {unread > 0 && (
+                              <span style={{
+                                display: 'inline-block', marginLeft: 6, minWidth: 18, height: 18, lineHeight: '18px',
+                                textAlign: 'center', borderRadius: 9, padding: '0 5px',
+                                background: 'var(--color-accent-warm)', color: '#fff',
+                                fontSize: '0.68rem', fontWeight: 800, verticalAlign: 'middle',
+                              }}>
+                                {unread}
+                              </span>
+                            )}
                           </span>
                           <span style={{ fontSize: '0.7rem', color: 'var(--color-text-muted)', flexShrink: 0 }}>{time}</span>
                         </div>
@@ -432,7 +549,22 @@ export default function MessagesPage() {
                               fontSize: '0.88rem', lineHeight: 1.5, wordBreak: 'break-word',
                               boxShadow: isMe ? '0 2px 8px rgba(194,65,12,0.15)' : 'none',
                             }}>
-                              {msg.content}
+                              {msg.messageType === 'IMAGE' && msg.attachmentUrl ? (
+                                <a href={msg.attachmentUrl} target="_blank" rel="noopener noreferrer">
+                                  <img
+                                    src={msg.attachmentUrl}
+                                    alt={msg.attachmentName || 'Shared photo'}
+                                    style={{ maxWidth: '100%', borderRadius: 10, display: 'block' }}
+                                  />
+                                </a>
+                              ) : msg.messageType === 'FILE' && msg.attachmentUrl ? (
+                                <a href={msg.attachmentUrl} target="_blank" rel="noopener noreferrer" download={msg.attachmentName || true} style={{ color: 'inherit', textDecoration: 'underline' }}>
+                                  📎 {msg.attachmentName || 'File'}
+                                  {msg.attachmentSize ? ` (${formatFileSize(msg.attachmentSize)})` : ''}
+                                </a>
+                              ) : (
+                                msg.content
+                              )}
                             </div>
                             <div style={{ fontSize: '0.65rem', color: 'var(--color-text-muted)', marginTop: 2, padding: '0 4px' }}>
                               {msg.timestamp
@@ -440,6 +572,15 @@ export default function MessagesPage() {
                                     ? new Date(msg.timestamp).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
                                     : msg.timestamp)
                                 : ''}
+                              {/* Read receipts: ✓ = sent, ✓✓ = read (with read time on hover) */}
+                              {isMe && (
+                                <span
+                                  title={msg.readAt ? `Read ${new Date(msg.readAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}` : 'Sent — not read yet'}
+                                  style={{ marginLeft: 6, color: msg.readAt ? '#2563eb' : 'var(--color-text-muted)', fontWeight: 700 }}
+                                >
+                                  {msg.readAt ? '✓✓' : '✓'}
+                                </span>
+                              )}
                             </div>
                           </div>
                         );
@@ -455,6 +596,23 @@ export default function MessagesPage() {
                 </div>
 
                 <div style={{ display: 'flex', gap: 8, background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 14, padding: '10px' }}>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*,application/pdf"
+                    onChange={handleFileSelect}
+                    aria-label="Attach an image or PDF"
+                    style={{ display: 'none' }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    aria-label="Attach an image or PDF (max 5 MB)"
+                    title="Attach an image or PDF (max 5 MB)"
+                    style={{ background: 'transparent', border: 'none', cursor: 'pointer', fontSize: '1.05rem', padding: '4px 6px' }}
+                  >
+                    📎
+                  </button>
                   <input
                     type="text"
                     value={input}

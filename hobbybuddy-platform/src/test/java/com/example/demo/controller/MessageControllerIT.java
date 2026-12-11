@@ -1,6 +1,7 @@
 package com.example.demo.controller;
 
 import com.example.demo.model.MatchRequest;
+import com.example.demo.model.Message;
 import com.example.demo.model.User;
 import com.example.demo.repository.MatchRequestRepository;
 import com.example.demo.repository.MessageRepository;
@@ -256,5 +257,154 @@ class MessageControllerIT {
                 .andExpect(jsonPath("$[0].content").value("Message 1"))
                 .andExpect(jsonPath("$[1].content").value("Message 2"))
                 .andExpect(jsonPath("$[2].content").value("Message 3"));
+    }
+
+    // ── POST /api/messages/{id}/read (read receipts, Tranche 2) ──
+
+    private Long sendMessageAsA(String content) throws Exception {
+        String body = "{\"receiverId\": " + userBId + ", \"content\": \"" + content + "\"}";
+        var result = mockMvc.perform(post("/api/messages")
+                        .header("Authorization", "Bearer " + userAToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isOk())
+                .andReturn();
+        return om.readTree(result.getResponse().getContentAsString()).get("id").asLong();
+    }
+
+    // 13. Receiver can mark a message as read -> readAt is set
+    @Test
+    void readReceiptSuccess() throws Exception {
+        Long messageId = sendMessageAsA("Read me please");
+
+        mockMvc.perform(post("/api/messages/{id}/read", messageId)
+                        .header("Authorization", "Bearer " + userBToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.readAt").isString());
+
+        Message stored = messageRepository.findById(messageId).orElseThrow();
+        org.junit.jupiter.api.Assertions.assertNotNull(stored.getReadAt());
+    }
+
+    // 14. Sender cannot mark their own message as read -> 403
+    @Test
+    void readReceiptForbiddenForSender() throws Exception {
+        Long messageId = sendMessageAsA("Don't mark me");
+
+        mockMvc.perform(post("/api/messages/{id}/read", messageId)
+                        .header("Authorization", "Bearer " + userAToken))
+                .andExpect(status().isForbidden());
+    }
+
+    // 15. Unauthenticated read -> 401
+    @Test
+    void readReceiptUnauthenticated() throws Exception {
+        Long messageId = sendMessageAsA("Secret");
+
+        mockMvc.perform(post("/api/messages/{id}/read", messageId))
+                .andExpect(status().isUnauthorized());
+    }
+
+    // 16. Read of a nonexistent message -> 404
+    @Test
+    void readReceiptNotFound() throws Exception {
+        mockMvc.perform(post("/api/messages/{id}/read", 999999L)
+                        .header("Authorization", "Bearer " + userBToken))
+                .andExpect(status().isNotFound());
+    }
+
+    // 17. Mark whole conversation as read -> counts rows, second call marks 0
+    @Test
+    void markConversationAsRead() throws Exception {
+        sendMessageAsA("One");
+        sendMessageAsA("Two");
+
+        mockMvc.perform(post("/api/messages/{user1}/{user2}/read", userAId, userBId)
+                        .header("Authorization", "Bearer " + userBToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.marked").value(2));
+
+        mockMvc.perform(post("/api/messages/{user1}/{user2}/read", userAId, userBId)
+                        .header("Authorization", "Bearer " + userBToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.marked").value(0));
+    }
+
+    // 18. Inbox unreadCount drops to 0 after marking as read
+    @Test
+    void conversationsUnreadCount() throws Exception {
+        sendMessageAsA("Hello unread");
+
+        mockMvc.perform(get("/api/messages/conversations")
+                        .header("Authorization", "Bearer " + userBToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].unreadCount").value(1));
+
+        mockMvc.perform(post("/api/messages/{user1}/{user2}/read", userAId, userBId)
+                        .header("Authorization", "Bearer " + userBToken))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/messages/conversations")
+                        .header("Authorization", "Bearer " + userBToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].unreadCount").value(0));
+    }
+
+    // ── POST /api/messages/attachment (Tranche 2, honest 501) ──
+
+    // 19. Unauthenticated attachment upload -> 401
+    @Test
+    void attachmentUnauthenticated() throws Exception {
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .multipart("/api/messages/attachment")
+                        .file(new org.springframework.mock.web.MockMultipartFile(
+                                "file", "photo.png", "image/png", "fake-png".getBytes()))
+                        .param("receiverId", String.valueOf(userBId)))
+                .andExpect(status().isUnauthorized());
+    }
+
+    // 20. Attachment to a non-match -> 403
+    @Test
+    void attachmentForbiddenForNonMatch() throws Exception {
+        User c = new User();
+        c.setEmail("c2@test.com");
+        c.setPassword(passwordEncoder.encode("pass789"));
+        c.setEmailVerified(true);
+        c.setName("Charlie");
+        c = userRepository.save(c);
+        String userCToken = jwtUtil.generateToken(c.getEmail());
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .multipart("/api/messages/attachment")
+                        .file(new org.springframework.mock.web.MockMultipartFile(
+                                "file", "photo.png", "image/png", "fake-png".getBytes()))
+                        .param("receiverId", String.valueOf(userBId))
+                        .header("Authorization", "Bearer " + userCToken))
+                .andExpect(status().isForbidden());
+    }
+
+    // 21. Valid attachment with a confirmed match -> 501 (Cloudinary not configured)
+    @Test
+    void attachmentValidReturnsNotImplemented() throws Exception {
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .multipart("/api/messages/attachment")
+                        .file(new org.springframework.mock.web.MockMultipartFile(
+                                "file", "photo.png", "image/png", "fake-png".getBytes()))
+                        .param("receiverId", String.valueOf(userBId))
+                        .header("Authorization", "Bearer " + userAToken))
+                .andExpect(status().isNotImplemented())
+                .andExpect(jsonPath("$.error").isString());
+    }
+
+    // 22. Disallowed file type -> 400, before any storage attempt
+    @Test
+    void attachmentInvalidTypeRejected() throws Exception {
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .multipart("/api/messages/attachment")
+                        .file(new org.springframework.mock.web.MockMultipartFile(
+                                "file", "run.exe", "application/octet-stream", "MZ".getBytes()))
+                        .param("receiverId", String.valueOf(userBId))
+                        .header("Authorization", "Bearer " + userAToken))
+                .andExpect(status().isBadRequest());
     }
 }

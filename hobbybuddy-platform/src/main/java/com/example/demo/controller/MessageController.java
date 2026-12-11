@@ -14,7 +14,9 @@ import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -115,10 +117,116 @@ public class MessageController {
         if (message.getTimestamp() == null) {
             message.setTimestamp(java.time.LocalDateTime.now());
         }
+        // New messages are always TEXT and unread, whatever the client sent.
+        if (message.getMessageType() == null || message.getMessageType().isBlank()) {
+            message.setMessageType("TEXT");
+        }
+        message.setReadAt(null);
 
         Message savedMessage = messageRepository.save(message);
         messagingTemplate.convertAndSend("/topic/chat/" + message.getReceiverId(), savedMessage);
         return ResponseEntity.ok(savedMessage);
+    }
+
+    /**
+     * Mark one message as read. Only the receiver can do it.
+     * The updated message is broadcast to the sender's topic so their UI
+     * can flip the tick from ✓ (sent) to ✓✓ (read) in real time.
+     */
+    @PostMapping("/{id}/read")
+    public ResponseEntity<?> markAsRead(@PathVariable Long id, Authentication authentication) {
+        User currentUser = getAuthenticatedUser(authentication);
+        if (currentUser == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        Message message = messageRepository.findById(id).orElse(null);
+        if (message == null) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of("error", "Message not found"));
+        }
+        if (!currentUser.getId().equals(message.getReceiverId())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("error", "Only the receiver can mark a message as read"));
+        }
+        if (message.getReadAt() == null) {
+            message.setReadAt(LocalDateTime.now());
+            message = messageRepository.save(message);
+            messagingTemplate.convertAndSend("/topic/chat/" + message.getSenderId(), message);
+        }
+        return ResponseEntity.ok(message);
+    }
+
+    /**
+     * Mark a whole conversation as read (every unread message the partner
+     * sent to the current user). Called when a thread is opened.
+     * Returns { marked: <number of messages marked read> }.
+     */
+    @PostMapping("/{user1}/{user2}/read")
+    public ResponseEntity<?> markConversationAsRead(
+            @PathVariable Long user1,
+            @PathVariable Long user2,
+            Authentication authentication) {
+        User currentUser = getAuthenticatedUser(authentication);
+        if (currentUser == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        Long currentUserId = currentUser.getId();
+        if (!currentUserId.equals(user1) && !currentUserId.equals(user2)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        Long otherId = currentUserId.equals(user1) ? user2 : user1;
+        int marked = messageRepository.markConversationAsRead(currentUserId, otherId);
+        return ResponseEntity.ok(Map.of("marked", marked));
+    }
+
+    /**
+     * Upload an attachment for a chat message.
+     *
+     * HONEST 501: the upload itself is NOT implemented yet. CloudinaryServiceImpl
+     * is still a stub (it throws UnsupportedOperationException) and no Cloudinary
+     * credentials are configured, so pretending to store the file would be a lie.
+     * All validation still runs first (auth, confirmed match, file type/size),
+     * so the endpoint fails with 400/401/403 exactly as the real one will —
+     * and returns 501 only when the upload would actually happen.
+     * The client shows "Attachments aren't set up yet" and sends nothing.
+     */
+    @PostMapping("/attachment")
+    public ResponseEntity<?> uploadAttachment(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam("receiverId") Long receiverId,
+            Authentication authentication) {
+        User currentUser = getAuthenticatedUser(authentication);
+        if (currentUser == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("error", "Authentication required"));
+        }
+        if (receiverId == null || receiverId.equals(currentUser.getId())) {
+            return ResponseEntity.badRequest().body(Map.of("error", "A valid receiver is required"));
+        }
+        User receiver = userRepository.findById(receiverId).orElse(null);
+        if (receiver == null) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Receiver not found"));
+        }
+        if (!matchRequestRepository.existsConfirmedMatchBetween(currentUser, receiver)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("error", "You can only message people you're matched with"));
+        }
+        if (file == null || file.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "No file uploaded"));
+        }
+        long maxBytes = 5L * 1024 * 1024;
+        if (file.getSize() > maxBytes) {
+            return ResponseEntity.badRequest().body(Map.of("error", "File too large — max 5 MB"));
+        }
+        String contentType = file.getContentType();
+        boolean allowed = contentType != null
+                && (contentType.startsWith("image/") || contentType.equals("application/pdf"));
+        if (!allowed) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("error", "Only images and PDF files are allowed"));
+        }
+        return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED).body(Map.of(
+                "error", "Attachments are not configured yet — Cloudinary storage is not set up. No file was saved."));
     }
 
     /**
@@ -163,6 +271,10 @@ public class MessageController {
         if (message.getTimestamp() == null) {
             message.setTimestamp(java.time.LocalDateTime.now());
         }
+        if (message.getMessageType() == null || message.getMessageType().isBlank()) {
+            message.setMessageType("TEXT");
+        }
+        message.setReadAt(null);
 
         Message savedMessage = messageRepository.save(message);
         messagingTemplate.convertAndSend("/topic/chat/" + message.getReceiverId(), savedMessage);
@@ -205,8 +317,12 @@ public class MessageController {
             last.put("content", m.getContent());
             last.put("timestamp", m.getTimestamp() != null ? m.getTimestamp().toString() : null);
             last.put("senderId", m.getSenderId());
+            last.put("messageType", m.getMessageType() != null ? m.getMessageType() : "TEXT");
+            last.put("attachmentName", m.getAttachmentName());
             conv.put("lastMessage", last);
             conv.put("lastMessageAt", m.getTimestamp() != null ? m.getTimestamp().toString() : null);
+            conv.put("unreadCount",
+                    messageRepository.countByReceiverIdAndSenderIdAndReadAtIsNull(currentUser.getId(), partnerId));
 
             result.add(conv);
         }
