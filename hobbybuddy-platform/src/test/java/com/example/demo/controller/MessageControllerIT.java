@@ -1,6 +1,7 @@
 package com.example.demo.controller;
 
 import com.example.demo.model.MatchRequest;
+import com.example.demo.model.Message;
 import com.example.demo.model.User;
 import com.example.demo.repository.MatchRequestRepository;
 import com.example.demo.repository.MessageRepository;
