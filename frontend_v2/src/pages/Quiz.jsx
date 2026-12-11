@@ -140,11 +140,14 @@ export default function Quiz() {
   // Step indicator progress, derived from the current screen instead of
   // hardcoded per screen (the old code lit i <= 1 everywhere, so steps
   // 3–4 — hobbies and reveal — never lit up).
+  // On the reveal the whole flow is complete, so activeStep is 4 (past the
+  // last step): all four circles show done instead of leaving step 4
+  // looking current-but-unfinished with a grey "4".
   const activeStep =
     screen === 'consent' ? 0
     : screen === 'quiz' || screen === 'unlock' ? 1
     : screen === 'hobbies' ? 2
-    : 3;
+    : 4;
 
   // --- CONSENT + SPLASH (combined into one smooth flow) ---
   if (screen === 'consent') {
