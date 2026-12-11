@@ -49,4 +49,19 @@ jobs:
       # NOTE: .mvn/wrapper/maven-wrapper.properties is not yet in the repo
       # (generate it with `mvn wrapper:wrapper -Dmaven=3.9.9` from this
       # directory). Until then, run Maven directly instead of ./mvnw.
+      # QuizPageTests asserts the React SPA shell is served from
+      # src/main/resources/static/, so build the frontend and copy its
+      # dist output there first (same as render.yaml's buildCommand).
+      # Without this, /quiz and /dashboard return no SPA shell and the
+      # tests fail (CI run 48850538086).
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend_v2/package-lock.json
+      - run: npm ci
+        working-directory: frontend_v2
+      - run: npm run build
+        working-directory: frontend_v2
+      - run: mkdir -p src/main/resources/static && cp -r ../frontend_v2/dist/* src/main/resources/static/
       - run: mvn -B test
