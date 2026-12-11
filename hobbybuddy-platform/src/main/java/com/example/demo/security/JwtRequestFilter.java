@@ -76,10 +76,16 @@ public class JwtRequestFilter extends OncePerRequestFilter {
             }
         }
 
-        // Final fallback to query param (e.g. for WebSockets or specific links)
-        if (jwt == null && request.getParameter("token") != null) {
+        // Final fallback to query param — RESTRICTED to the WebSocket
+        // handshake (P1 item 6). The SockJS handshake cannot set custom
+        // headers, so the token travels as ?token= there, and the WS
+        // handshake handler reads it first. Accepting it on every request
+        // meant a JWT could leak into logs / referrers via any URL.
+        // Every other endpoint must use the Authorization header or cookie.
+        if (jwt == null && request.getRequestURI().startsWith("/ws-chat")
+                && request.getParameter("token") != null) {
             jwt = request.getParameter("token");
-            logger.debug("Query parameter 'token' detected");
+            logger.debug("Query parameter 'token' detected on /ws-chat handshake");
         }
 
         if (jwt != null) {
