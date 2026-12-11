@@ -137,21 +137,38 @@ export default function Profile() {
   };
 
   const computeProfilePercent = () => {
-    let count = 0;
+    // Completion is based on the actual profile fields — previously it only
+    // counted photos (30% with no photo, 70% with one), so a profile with
+    // bio + hobbies saved by the quiz still showed 30% with "Add your hobbies".
+    const hasPhoto = (() => {
+      try {
+        const parsed = JSON.parse(profile?.photosJson || '[]');
+        return Array.isArray(parsed) && parsed.some((p) => typeof p === 'string' && p.trim().length > 0);
+      } catch { return false; }
+    })();
+    const checks = [
+      Boolean(profile?.name?.trim()),
+      Boolean(profile?.city?.trim()),
+      Boolean(profile?.personalityTagline?.trim()),
+      selectedHobbies.size >= 3,
+      hasPhoto,
+    ];
+    const filled = checks.filter(Boolean).length;
+    return Math.round((filled / checks.length) * 100);
+  };
+
+  const missingProfileItems = () => {
+    const missing = [];
+    if (!profile?.personalityTagline?.trim()) missing.push('Write a short bio');
     try {
-      const raw = profile?.photosJson;
-      if (typeof raw === 'string' && raw.trim() !== '') {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) {
-          count = parsed.filter((item) => typeof item === 'string' && item.trim().length > 0).length;
-        }
+      const parsed = JSON.parse(profile?.photosJson || '[]');
+      if (!Array.isArray(parsed) || !parsed.some((p) => typeof p === 'string' && p.trim().length > 0)) {
+        missing.push('Add a profile photo');
       }
-    } catch {
-      count = 0;
-    }
-    const percent = count > 0 ? 70 : 30;
-    if (!Number.isFinite(percent) || percent < 0 || percent > 100) return 30;
-    return Math.round(Math.max(0, Math.min(100, percent)));
+    } catch { missing.push('Add a profile photo'); }
+    if (selectedHobbies.size < 3) missing.push('Add your hobbies');
+    if (!profile?.city?.trim()) missing.push('Add your city');
+    return missing;
   };
 
   if (loading) {
@@ -178,7 +195,7 @@ export default function Profile() {
           <p style={{ color: 'var(--color-text-muted)' }}>Make your profile feel like you</p>
         </div>
 
-        <ProfileProgress percent={computeProfilePercent()} />
+        <ProfileProgress percent={computeProfilePercent()} suggestions={missingProfileItems()} />
 
         {(() => {
           const userId = typeof localStorage !== 'undefined' ? localStorage.getItem('userId') : null;

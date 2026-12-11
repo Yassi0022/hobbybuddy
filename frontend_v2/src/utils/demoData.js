@@ -124,7 +124,7 @@ export const DEMO_PEOPLE = [
   {
     id: 5,
     name: 'Luca Moretti',
-    city: 'Milano',
+    city: 'Roma',
     age: 30,
     archetype: 'The Sage',
     compatibility: 84,
@@ -137,6 +137,15 @@ export const DEMO_PEOPLE = [
 ];
 
 
+// Demo events use explicit clock times on distinct days — using
+// `new Date(Date.now() + N * 86400000)` for every event made them all show
+// the same time of day.
+function daysFromNow(days, hour, minute = 0) {
+  const d = new Date(Date.now() + 86400000 * days);
+  d.setHours(hour, minute, 0, 0);
+  return d.toISOString();
+}
+
 export const DEMO_EVENTS = [
   {
     id: 301,
@@ -144,7 +153,9 @@ export const DEMO_EVENTS = [
     description: 'Casual street & architectural photography walk along the canals. Open to all skill levels!',
     city: 'Milano',
     location: 'Darsena / Navigli, Milano',
-    date: new Date(Date.now() + 86400000 * 2).toISOString(),
+    // Explicit times: previously every event used Date.now() + N days, so
+    // all three showed the same clock time.
+    date: daysFromNow(2, 10, 0),
     hobbyCategory: 'Photography',
     source: 'community',
     maxParticipants: 15,
@@ -157,7 +168,7 @@ export const DEMO_EVENTS = [
     description: 'Catan, Wingspan, and social party games. Beginner friendly, snacks provided!',
     city: 'Milano',
     location: 'Isola District, Milano',
-    date: new Date(Date.now() + 86400000 * 3).toISOString(),
+    date: daysFromNow(3, 18, 30),
     hobbyCategory: 'Board Games',
     source: 'community',
     maxParticipants: 12,
@@ -170,12 +181,25 @@ export const DEMO_EVENTS = [
     description: 'Lakeside run followed by breakfast and great conversations.',
     city: 'Milano',
     location: 'Idroscalo, Milano',
-    date: new Date(Date.now() + 86400000 * 4).toISOString(),
+    date: daysFromNow(4, 9, 0),
     hobbyCategory: 'Running',
     source: 'community',
     maxParticipants: 20,
     currentParticipants: 14,
     host: { id: 4, name: 'Sara Bianchi', archetype: 'The Dynamo' },
+  },
+  {
+    id: 304,
+    title: 'Book Club & Espresso in Trastevere',
+    description: 'Monthly book club — this time we discuss a novel over espresso. New members welcome!',
+    city: 'Roma',
+    location: 'Trastevere, Roma',
+    date: daysFromNow(5, 17, 0),
+    hobbyCategory: 'Reading',
+    source: 'community',
+    maxParticipants: 10,
+    currentParticipants: 6,
+    host: { id: 5, name: 'Luca Moretti', archetype: 'The Sage' },
   },
 ];
 
@@ -185,16 +209,28 @@ export const DEMO_CONVERSATIONS = [
     partnerId: 2,
     partnerName: 'Giulia Colombo',
     partnerArchetype: 'The Luminary',
-    lastMessage: 'Hey! Are you bringing your 35mm lens for the photowalk Saturday?',
-    lastMessageTime: '10:32 AM',
+    // lastMessage must be an object in the API shape {content, timestamp,
+    // senderId, messageType} — it used to be a plain string, which the
+    // inbox preview could not render, so the conversation showed
+    // "Start the conversation" while still carrying unreadCount 1.
+    lastMessage: {
+      content: 'Hey! Are you bringing your 35mm lens for the photowalk Saturday?',
+      timestamp: new Date(Date.now() - 3600000 * 2).toISOString(),
+      senderId: 2,
+      messageType: 'TEXT',
+    },
     unreadCount: 1,
   },
   {
     partnerId: 3,
     partnerName: 'Matteo Ferrari',
     partnerArchetype: 'The Architect',
-    lastMessage: 'Check out this new synth demo, what do you think?',
-    lastMessageTime: 'Yesterday',
+    lastMessage: {
+      content: 'Check out this new synth demo, what do you think?',
+      timestamp: new Date(Date.now() - 86400000).toISOString(),
+      senderId: 3,
+      messageType: 'TEXT',
+    },
     unreadCount: 0,
   },
 ];
@@ -234,6 +270,15 @@ export const DEMO_MATCH_REQUESTS = [
     buddyId: 3,
     buddyName: 'Matteo Ferrari',
     buddyArchetype: 'The Architect',
+    buddyCity: 'Milano',
+  },
+  {
+    id: 205,
+    role: 'candidate',
+    status: 'CONFIRMED',
+    buddyId: 4,
+    buddyName: 'Sara Bianchi',
+    buddyArchetype: 'The Dynamo',
     buddyCity: 'Milano',
   },
 ];

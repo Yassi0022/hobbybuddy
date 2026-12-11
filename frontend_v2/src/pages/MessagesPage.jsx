@@ -114,16 +114,22 @@ export default function MessagesPage() {
   const loadConversations = useCallback(async () => {
     setConvLoading(true);
     setConvError(null);
+    // A conversation with no last message cannot have unread messages —
+    // normalize defensively so an empty thread never shows a badge.
+    const normalize = (list) => (list || []).map((c) => ({
+      ...c,
+      unreadCount: c.lastMessage ? Number(c.unreadCount || 0) : 0,
+    }));
     try {
       const res = await authFetch(`${API_BASE_URL}/api/messages/conversations`);
       if (res.ok) {
         const data = await res.json();
-        setConversations(data && data.length > 0 ? data : DEMO_CONVERSATIONS);
+        setConversations(normalize(data && data.length > 0 ? data : DEMO_CONVERSATIONS));
       } else {
-        setConversations(DEMO_CONVERSATIONS);
+        setConversations(normalize(DEMO_CONVERSATIONS));
       }
     } catch {
-      setConversations(DEMO_CONVERSATIONS);
+      setConversations(normalize(DEMO_CONVERSATIONS));
     } finally {
       setConvLoading(false);
     }

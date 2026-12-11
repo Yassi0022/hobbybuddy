@@ -18,6 +18,7 @@ export default function Quiz() {
   const [selectedHobbies, setSelectedHobbies] = useState(new Set());
   const [progress, setProgress] = useState(0);
   const [consentChecked, setConsentChecked] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     if (!token) { navigate('/login'); return; }
@@ -40,11 +41,14 @@ export default function Quiz() {
       counts[tIdx]++;
     }
     const normalized = scores.map((s, i) => Math.round((s / (counts[i] * 5)) * 100));
+    // All five traits are raw 0-100 scores (neuroticism: higher = more
+    // neurotic), matching the backend's ArchetypeService and the stored
+    // values — previously neuroticism was inverted here (100 - score).
     setTraits({
       extraversion: normalized[0],
       agreeableness: normalized[1],
       conscientiousness: normalized[2],
-      neuroticism: 100 - normalized[3],
+      neuroticism: normalized[3],
       openness: normalized[4],
     });
     setScreen('hobbies');
@@ -55,6 +59,9 @@ export default function Quiz() {
     const nextIdx = currentIdx + 1;
     const pct = Math.round((nextIdx / TOTAL) * 100);
     setProgress(pct);
+    // Always store the answer — previously the last answer was never saved
+    // to state, so the quiz-submit POST scored it as a default 3.
+    setAnswers(newAnswers);
 
     if (nextIdx >= TOTAL) {
       calculateTraits(newAnswers);
@@ -66,7 +73,6 @@ export default function Quiz() {
       }, 1500);
     } else {
       setCurrentIdx(nextIdx);
-      setAnswers(newAnswers);
     }
   }, [currentIdx, answers]);
 
@@ -85,35 +91,41 @@ export default function Quiz() {
   const submitTraits = async () => {
     if (selectedHobbies.size < 3) { showToast('Select at least 3 hobbies', 'error'); return; }
     if (window.plausible) window.plausible('Quiz Completed');
-    setScreen('reveal');
+    // Send exactly the trait values the reveal screen shows (already rounded
+    // by calculateTraits), so the archetype the backend stores is the one
+    // the user just saw. Previously the payload was recomputed from state
+    // (missing the last answer) with neuroticism inverted, and the POST was
+    // fire-and-forget — a failed save went unnoticed and the profile never
+    // received the hobbies.
+    const t = traits || { openness: 50, conscientiousness: 50, extraversion: 50, agreeableness: 50, neuroticism: 50 };
+    const payload = {
+      openness: t.openness,
+      conscientiousness: t.conscientiousness,
+      extraversion: t.extraversion,
+      agreeableness: t.agreeableness,
+      neuroticism: t.neuroticism,
+      hobbies: Array.from(selectedHobbies).join(','),
+      gdprConsent: true,
+    };
+    setSubmitting(true);
     try {
       const userId = localStorage.getItem('userId');
-      const hobbies = Array.from(selectedHobbies).join(',');
-      const scores = [0, 0, 0, 0, 0];
-      const counts = [0, 0, 0, 0, 0];
-      for (let i = 0; i < TOTAL; i++) {
-        const q = QUESTIONS[i];
-        const tIdx = q[0];
-        const dir = q[2];
-        const val = answers[i] || 3;
-        const score = dir === -1 ? 6 - val : val;
-        scores[tIdx] += score;
-        counts[tIdx]++;
-      }
-      const payload = {
-        openness: scores[4] / (counts[4] * 5) * 100,
-        conscientiousness: scores[2] / (counts[2] * 5) * 100,
-        extraversion: scores[0] / (counts[0] * 5) * 100,
-        agreeableness: scores[1] / (counts[1] * 5) * 100,
-        neuroticism: (1 - scores[3] / (counts[3] * 5)) * 100,
-        hobbies,
-        gdprConsent: true,
-      };
-      await authFetch(`${API_BASE_URL}/api/users/${userId}/quiz-submit`, {
+      const res = await authFetch(`${API_BASE_URL}/api/users/${userId}/quiz-submit`, {
         method: 'POST',
         body: JSON.stringify(payload),
       });
-    } catch (err) { console.error('Quiz submit failed:', err); }
+      if (!res.ok) {
+        showToast('Could not save your quiz results — please try again', 'error');
+        return;
+      }
+    } catch (err) {
+      console.error('Quiz submit failed:', err);
+      showToast('Could not save your quiz results — please try again', 'error');
+      return;
+    } finally {
+      setSubmitting(false);
+    }
+    setScreen('reveal');
   };
 
   const archetype = traits ? getArchetype(traits) : null;
@@ -318,14 +330,14 @@ export default function Quiz() {
             <div className={styles.hobbiesSubmitWrap}>
               <button
                 className={`btn-primary btn-large ${isReady ? '' : styles.startQuizBtnDisabled}`}
-                disabled={!isReady}
+                disabled={!isReady || submitting}
                 onClick={submitTraits}
                 style={{
                   minWidth: '220px',
-                  cursor: isReady ? 'pointer' : 'not-allowed',
+                  cursor: isReady && !submitting ? 'pointer' : 'not-allowed',
                 }}
               >
-                {isReady ? <>Reveal my vibe <i className="fas fa-sparkles" style={{ marginLeft: 6 }}></i></> : <>Pick at least 3 to continue <i className="fas fa-arrow-down" style={{ marginLeft: 6 }}></i></>}
+                {submitting ? <>Saving your vibe…</> : isReady ? <>Reveal my vibe <i className="fas fa-sparkles" style={{ marginLeft: 6 }}></i></> : <>Pick at least 3 to continue <i className="fas fa-arrow-down" style={{ marginLeft: 6 }}></i></>}
               </button>
             </div>
           </div>

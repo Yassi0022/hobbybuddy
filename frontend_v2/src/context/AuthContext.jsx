@@ -144,8 +144,13 @@ export function AuthProvider({ children }) {
 
     try {
       const res = await fetch(url, { ...options, headers });
-      if ((res.status === 401 || res.status === 403) && !url.includes('/login') && !url.includes('/register')) {
-        // If it's a real 401 on real token, logout; if it's mock token let it degrade gracefully
+      if (res.status === 401 && !url.includes('/login') && !url.includes('/register')) {
+        // 401 = the session/token is no longer valid: log out and go to login.
+        // NOTE: a 403 must NOT log the user out — it means "authenticated but
+        // not allowed" (e.g. opening a chat without a confirmed match), and
+        // the calling page handles it with its own UI. Treating 403 as an
+        // expired session used to wipe the login and redirect to /login when
+        // opening a conversation.
         if (!token?.startsWith('mock-')) {
           removeToken();
           window.location.href = '/login';

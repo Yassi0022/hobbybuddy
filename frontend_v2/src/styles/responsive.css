@@ -44,7 +44,12 @@
 @media (max-width: 1024px) and (min-width: 769px) {
     .hero-content { grid-template-columns: 1fr 0.9fr; gap: 32px; }
     .glass-grid { grid-template-columns: repeat(2, 1fr); }
-    .nav-menu { width: min(240px, 60vw); }
+    /* The nav is still a horizontal row at tablet widths (the hamburger only
+       appears at <=768px), so it must NOT be squeezed to a drawer width —
+       the old `width: min(240px, 60vw)` rule clipped Messages/Events/Profile
+       out of view. Keep it fluid and tighten the gaps so all 6 links fit. */
+    .nav-menu { gap: 20px; }
+    .nav-menu a:not(.cta-button) { font-size: 0.9rem; }
     .vibe-card-3d { max-width: 360px; height: 460px; }
 }
 
