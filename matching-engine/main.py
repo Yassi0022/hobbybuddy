@@ -27,12 +27,56 @@ Why this approach:
   No cosine similarity. No sklearn. Numpy only.
 """
 
-from fastapi import FastAPI
-from pydantic import BaseModel
-from typing import List
+from fastapi import FastAPI, Header, HTTPException, Request
+from pydantic import BaseModel, Field
+from typing import List, Optional
 import numpy as np
+import os
+import time
 
 app = FastAPI()
+
+# ── Backend-only access (P1 item 10) ─────────────────────────────────────────
+# The engine is a PUBLIC Render web service and /calculate-match used to
+# accept unauthenticated calls from anyone, with no validation and no rate
+# limit. The Java backend is the only legitimate caller (MatchingService):
+#  - Auth: when MATCHING_API_KEY is set, the caller must send the same
+#    value as the X-Matching-Api-Key header. Unset = no auth (local dev);
+#    production MUST set it (same value as the backend's FASTAPI_API_KEY).
+#  - Rate limit: 60 requests / minute per client IP, in-memory, with
+#    expired entries pruned on each call. This is abuse protection, not a
+#    quota — the backend makes at most a handful of calls per user action.
+MATCHING_API_KEY = os.environ.get("MATCHING_API_KEY", "")
+if not MATCHING_API_KEY:
+    import logging
+    logging.getLogger(__name__).warning(
+        "MATCHING_API_KEY is not set — /calculate-match accepts unauthenticated "
+        "calls. Set it in production (same value as the backend's FASTAPI_API_KEY).")
+_RATE_LIMIT_MAX = 60
+_RATE_LIMIT_WINDOW_SECONDS = 60.0
+_rate_buckets: dict = {}  # ip -> [window_start_epoch, count]
+
+
+def _check_api_key(x_matching_api_key: Optional[str]) -> None:
+    if not MATCHING_API_KEY:
+        return
+    if x_matching_api_key != MATCHING_API_KEY:
+        raise HTTPException(status_code=401, detail="Invalid or missing API key")
+
+
+def _check_rate_limit(request: Request) -> None:
+    client_ip = request.client.host if request.client else "unknown"
+    now = time.monotonic()
+    # Prune expired windows so the dict cannot grow without bound.
+    for ip in [ip for ip, (start, _c) in _rate_buckets.items()
+               if now - start >= _RATE_LIMIT_WINDOW_SECONDS]:
+        del _rate_buckets[ip]
+    start, count = _rate_buckets.get(client_ip, (now, 0))
+    if now - start >= _RATE_LIMIT_WINDOW_SECONDS:
+        start, count = now, 0
+    if count >= _RATE_LIMIT_MAX:
+        raise HTTPException(status_code=429, detail="Rate limit exceeded")
+    _rate_buckets[client_ip] = [start, count + 1]
 
 
 # ── Trait configuration ──────────────────────────────────────────────────────
@@ -101,11 +145,13 @@ MATCH_LABEL_THRESHOLDS = [
 
 class UserTraits(BaseModel):
     id: int
-    openness: float
-    conscientiousness: float
-    extraversion: float
-    agreeableness: float
-    neuroticism: float
+    # P1 item 10: traits are 0–100 by contract. The old model accepted bare
+    # floats (e.g. -500 or 1e9), which silently warped every score.
+    openness: float = Field(ge=0, le=100)
+    conscientiousness: float = Field(ge=0, le=100)
+    extraversion: float = Field(ge=0, le=100)
+    agreeableness: float = Field(ge=0, le=100)
+    neuroticism: float = Field(ge=0, le=100)
 
 
 class MatchRequest(BaseModel):
@@ -288,7 +334,10 @@ def health():
 
 
 @app.post("/calculate-match", response_model=List[MatchResponse])
-def calculate_match(request: MatchRequest):
+def calculate_match(request: MatchRequest, http_request: Request,
+                    x_matching_api_key: Optional[str] = Header(default=None)):
+    _check_api_key(x_matching_api_key)
+    _check_rate_limit(http_request)
     target_vec = _to_vector(request.target_user)
     matches: List[MatchResponse] = []
 
