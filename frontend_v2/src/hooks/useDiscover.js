@@ -1,28 +1,19 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../context/useAuth';
 import { API_BASE_URL } from '../utils/constants';
-import { DEMO_PEOPLE } from '../utils/demoData';
 
 /**
  * Discover data hook — fetches people, event teasers, and suggestions.
  *
  * Handles loading, error, and fallback states.
  * Re-fetches when city or auth token changes.
+ *
+ * Honest data only: when the API has no people for the area (or the call
+ * fails), the page shows the API's fallback / an honest empty state — never
+ * invented sample people. Demo fallback data used to be substituted here,
+ * which misled users (the sample people had numeric ids that collide with
+ * real accounts, so Connect on a sample sent a real request to a stranger).
  */
-
-// When the API has no people for the area, demo people are shown instead.
-// Put people from the user's city first so a Rome user sees Rome people
-// before Milan ones (previously the demo list was all Milan).
-const preferCity = (list, city) => {
-  if (!city) return list;
-  const wanted = city.trim().toLowerCase();
-  return [...list].sort((a, b) => {
-    const aMatch = (a.city || '').trim().toLowerCase() === wanted ? 0 : 1;
-    const bMatch = (b.city || '').trim().toLowerCase() === wanted ? 0 : 1;
-    return aMatch - bMatch;
-  });
-};
-
 export default function useDiscover(city, buildParams) {
   const { authFetch } = useAuth();
   const [data, setData] = useState(null);
@@ -39,18 +30,14 @@ export default function useDiscover(city, buildParams) {
         throw new Error('Failed to load discover');
       }
       const json = await res.json();
-      if (json.people && json.people.length > 0) {
-        setData(json);
-      } else {
-        setData({ ...json, people: preferCity(DEMO_PEOPLE, city) });
-      }
+      setData(json);
     } catch (err) {
       setError(err?.message || 'Failed to load discover');
-      setData({ people: preferCity(DEMO_PEOPLE, city), eventTeasers: [], suggestions: null });
+      setData({ people: [], eventTeasers: [], suggestions: null, location: null, fallback: null });
     } finally {
       setLoading(false);
     }
-  }, [authFetch, buildParams, city]);
+  }, [authFetch, buildParams]);
 
   useEffect(() => {
     const timer = setTimeout(() => fetchDiscover(), 0);
@@ -58,7 +45,7 @@ export default function useDiscover(city, buildParams) {
   }, [fetchDiscover]);
 
   return {
-    people: data?.people && data.people.length > 0 ? data.people : DEMO_PEOPLE,
+    people: data?.people || [],
     eventTeasers: data?.eventTeasers || [],
     suggestions: data?.suggestions || null,
     location: data?.location || null,
