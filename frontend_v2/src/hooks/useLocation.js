@@ -25,7 +25,15 @@ const LNG_STORAGE_KEY = 'hb_lng';
  */
 export default function useLocation() {
   const { authFetch } = useAuth();
-  const [city, setCity] = useState(() => localStorage.getItem(CITY_STORAGE_KEY) || '');
+  // The manual city (typed by the user, persisted) and the profile city
+  // (fetched once on mount) are kept SEPARATE. The old code stored a
+  // single `city` that "explore all" wiped — including the persisted
+  // manual city — and "Back to nearby" never restored it, so the pill
+  // fell back to "Set your city" while the backend silently filtered by
+  // the profile city. Now the effective city is derived, and entering or
+  // leaving explore-all mode cannot lose either source.
+  const [manualCity, setManualCityState] = useState(() => localStorage.getItem(CITY_STORAGE_KEY) || '');
+  const [profileCity, setProfileCity] = useState('');
   const [lat, setLat] = useState(() => localStorage.getItem(LAT_STORAGE_KEY) || null);
   const [lng, setLng] = useState(() => localStorage.getItem(LNG_STORAGE_KEY) || null);
   const [geoStatus, setGeoStatus] = useState(() => {
@@ -38,15 +46,18 @@ export default function useLocation() {
   // people + a noLocation fallback when there was no profile city.
   const [exploreAll, setExploreAll] = useState(false);
 
-  // Pick up the city saved in the profile when no manual city is stored.
-  // A manual city always wins and is never overwritten by the profile.
+  // Effective city for the pill and the API: explore-all ignores location
+  // entirely; otherwise the manual city wins, then the profile city.
+  const city = exploreAll ? '' : (manualCity || profileCity);
+
+  // Pick up the city saved in the profile. A manual city always wins and
+  // is never overwritten by the profile.
   useEffect(() => {
-    if (localStorage.getItem(CITY_STORAGE_KEY)) return;
     let cancelled = false;
     authFetch(`${API_BASE_URL}/api/users/me`)
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (!cancelled && data?.city) setCity(data.city);
+        if (!cancelled && data?.city) setProfileCity(data.city);
       })
       .catch(() => { /* no profile city: the pill stays "Set your city" */ });
     return () => { cancelled = true; };
@@ -83,7 +94,7 @@ export default function useLocation() {
   const setManualCity = useCallback((newCity) => {
     const trimmed = newCity.trim();
     setExploreAll(false);
-    setCity(trimmed);
+    setManualCityState(trimmed);
     if (trimmed) {
       localStorage.setItem(CITY_STORAGE_KEY, trimmed);
     } else {
@@ -91,13 +102,12 @@ export default function useLocation() {
     }
   }, []);
 
-  // Enter "explore all" mode: drop the manual city and ask the API for
-  // everyone, everywhere (all=true). The profile-city fallback must not
-  // re-apply — buildParams omits city/lat/lng while this is on.
+  // Enter "explore all" mode: only the mode flips — the manual and profile
+  // cities stay stored, so "Back to nearby" restores the pill at once.
+  // The old code cleared the city and its storage key here, and nothing
+  // ever put them back.
   const exploreAllUsers = useCallback(() => {
     setExploreAll(true);
-    setCity('');
-    localStorage.removeItem(CITY_STORAGE_KEY);
   }, []);
 
   const clearExploreAll = useCallback(() => {
