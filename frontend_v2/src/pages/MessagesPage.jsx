@@ -7,7 +7,6 @@ import EmptyState from '../components/ui/EmptyState';
 import Navbar from '../components/ui/Navbar';
 import { Client } from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
-import { DEMO_CONVERSATIONS, DEMO_THREAD_MESSAGES } from '../utils/demoData';
 
 const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024; // 5 MB, same limit as the backend
 const ALLOWED_ATTACHMENT_TYPES = ['image/', 'application/pdf'];
@@ -124,12 +123,18 @@ export default function MessagesPage() {
       const res = await authFetch(`${API_BASE_URL}/api/messages/conversations`);
       if (res.ok) {
         const data = await res.json();
-        setConversations(normalize(data && data.length > 0 ? data : DEMO_CONVERSATIONS));
+        // No demo fallback: an empty list honestly renders "No conversations
+        // yet". Sample conversations used to be shown here with ids that
+        // collide with real accounts, and opening one showed a fake thread
+        // addressed to "Alex".
+        setConversations(normalize(data || []));
       } else {
-        setConversations(normalize(DEMO_CONVERSATIONS));
+        setConversations([]);
+        setConvError('load');
       }
     } catch {
-      setConversations(normalize(DEMO_CONVERSATIONS));
+      setConversations([]);
+      setConvError('load');
     } finally {
       setConvLoading(false);
     }
@@ -213,16 +218,22 @@ export default function MessagesPage() {
       const res = await authFetch(`${API_BASE_URL}/api/messages/${currentUserId}/${id}`);
       if (res.ok) {
         const data = await res.json();
-        setMessages(data && data.length > 0 ? data : DEMO_THREAD_MESSAGES);
+        // An empty thread honestly shows "No messages yet. Say hello!" —
+        // never a fake pre-written conversation.
+        setMessages(data || []);
         // Opening the thread marks the partner's messages as read.
         markConversationAsRead(id);
       } else if (res.status === 403) {
-        setMessages(DEMO_THREAD_MESSAGES);
+        // No confirmed match: show the locked-chat state, not a fake thread.
+        setMessages([]);
+        setUnauthorized(true);
       } else {
-        setMessages(DEMO_THREAD_MESSAGES);
+        setMessages([]);
+        setError('Could not load this conversation.');
       }
     } catch {
-      setMessages(DEMO_THREAD_MESSAGES);
+      setMessages([]);
+      setError('Could not load this conversation — check your connection.');
     } finally {
       setLoading(false);
     }
@@ -367,24 +378,13 @@ export default function MessagesPage() {
         setUnauthorized(true);
         showToast('You can only message people you’re matched with', 'error');
       } else {
-        setMessages(prev => [...prev, {
-          id: 'local-' + Date.now(),
-          senderId,
-          receiverId,
-          content,
-          timestamp: new Date().toISOString(),
-        }]);
-        showToast('Message sent!', 'success');
+        // Honest failure: never append a fake local message and toast
+        // success when the server rejected the send.
+        const data = await res.json().catch(() => ({}));
+        showToast(data.error || 'Couldn’t send the message', 'error');
       }
     } catch {
-      setMessages(prev => [...prev, {
-        id: 'local-' + Date.now(),
-        senderId,
-        receiverId,
-        content,
-        timestamp: new Date().toISOString(),
-      }]);
-      showToast('Message sent!', 'success');
+      showToast('Couldn’t send the message — check your connection', 'error');
     }
   };
 
