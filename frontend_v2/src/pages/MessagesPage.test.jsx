@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import MessagesPage from './MessagesPage';
-import { DEMO_CONVERSATIONS } from '../utils/demoData';
 
 // No real WebSocket in tests: the STOMP client is a no-op stub.
 vi.mock('@stomp/stompjs', () => ({
@@ -20,7 +19,7 @@ const serverConversations = [
   {
     partnerId: 2,
     partnerName: 'Giulia Colombo',
-    partnerArchetype: 'The Luminary',
+    partnerArchetype: 'The Visionary',
     partnerCity: 'Milano',
     lastMessage: {
       content: 'Are you bringing your 35mm lens Saturday?',
@@ -34,7 +33,7 @@ const serverConversations = [
   {
     partnerId: 3,
     partnerName: 'Matteo Ferrari',
-    partnerArchetype: 'The Architect',
+    partnerArchetype: 'The Analyst',
     partnerCity: 'Milano',
     lastMessage: {
       content: '',
@@ -49,7 +48,7 @@ const serverConversations = [
 ];
 
 const threadMessages = [
-  { id: 1, senderId: 2, receiverId: 1, content: 'Hey Alex!', timestamp: new Date().toISOString(), messageType: 'TEXT' },
+  { id: 1, senderId: 2, receiverId: 1, content: 'Hey there!', timestamp: new Date().toISOString(), messageType: 'TEXT' },
   { id: 2, senderId: 1, receiverId: 2, content: 'Hey Giulia!', timestamp: new Date().toISOString(), messageType: 'TEXT', readAt: new Date().toISOString() },
 ];
 
@@ -97,7 +96,7 @@ describe('MessagesPage — inbox', () => {
     expect(screen.queryByText('Sara Bianchi')).not.toBeInTheDocument();
   });
 
-  it('falls back to demo conversations when the server fails', async () => {
+  it('shows an honest error state (not demo conversations) when the server fails', async () => {
     authFetch.mockImplementationOnce(async () => ({ ok: false, status: 503, json: async () => ({}) }));
     render(
       <MemoryRouter initialEntries={['/messages']}>
@@ -105,8 +104,9 @@ describe('MessagesPage — inbox', () => {
       </MemoryRouter>,
     );
     await waitFor(() => {
-      expect(screen.getByText(DEMO_CONVERSATIONS[0].partnerName)).toBeInTheDocument();
+      expect(screen.getByText('Couldn’t load messages')).toBeInTheDocument();
     });
+    expect(screen.getByText('Retry')).toBeInTheDocument();
   });
 });
 
@@ -128,7 +128,7 @@ describe('MessagesPage — thread with read receipts', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText('Hey Alex!')).toBeInTheDocument();
+      expect(screen.getByText('Hey there!')).toBeInTheDocument();
     });
     expect(screen.getByText('Hey Giulia!')).toBeInTheDocument();
     // Own message was read by the partner -> double tick.

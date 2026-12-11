@@ -187,6 +187,18 @@ public class EventsController {
             event.setTitle(title);
             event.setDescription((String) payload.getOrDefault("description", ""));
             event.setLocation(location);
+            // City is stored separately from the venue (location): the city
+            // is what all listings filter on, so it must be the normalized
+            // city, not the venue text. Prefer the city sent by the form,
+            // fall back to the creator's profile city.
+            String city = locationService.normalizeCity((String) payload.get("city"));
+            if (city == null) {
+                city = locationService.normalizeCity(creator.getCity());
+            }
+            if (city == null) {
+                return ResponseEntity.badRequest().body(Map.of("error", "City is required — set your city in your profile or in the event form"));
+            }
+            event.setCity(city);
             event.setHobbyCategory((String) payload.getOrDefault("hobbyCategory", "Social"));
             event.setMaxParticipants(payload.get("maxParticipants") != null ?
                     ((Number) payload.get("maxParticipants")).intValue() : 20);

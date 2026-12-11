@@ -57,10 +57,12 @@ export default function EventsPage() {
         showToast('Joined event!', 'success');
         refetch();
       } else {
-        showToast('Joined event!', 'success');
+        // Honest failure: never toast success when the server rejected it.
+        const err = await res.json().catch(() => ({}));
+        showToast(err.error || 'Could not join the event', 'error');
       }
     } catch {
-      showToast('Joined event!', 'success');
+      showToast('Could not join the event — check your connection', 'error');
     }
   }, [authFetch, refetch]);
 

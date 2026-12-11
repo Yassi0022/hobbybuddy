@@ -10,8 +10,6 @@ import { copyInviteLink } from '../utils/share';
 import WeeklyStreak from '../components/WeeklyStreak';
 import styles from '../styles/dashboard.module.css';
 
-import { DEMO_POSTS, DEMO_MATCHES } from '../utils/demoData';
-
 /**
  * Dashboard — home base: welcome, top matches, community feed.
  *
@@ -54,12 +52,13 @@ export default function Dashboard() {
         setUserName(data.name || 'Buddy');
         setUserArchetype(data.archetype || '');
       } else {
-        setUserName(localStorage.getItem('userName') || 'Alex Rossi');
-        setUserArchetype('The Catalyst');
+        // Never invent an identity: fall back to the stored name only.
+        setUserName(localStorage.getItem('userName') || 'Buddy');
+        setUserArchetype('');
       }
     } catch {
-      setUserName(localStorage.getItem('userName') || 'Alex Rossi');
-      setUserArchetype('The Catalyst');
+      setUserName(localStorage.getItem('userName') || 'Buddy');
+      setUserArchetype('');
     }
   }, [authFetch]);
 
@@ -70,11 +69,12 @@ export default function Dashboard() {
       const res = await authFetch(`${API_BASE_URL}/api/posts?limit=${PAGE_SIZE}&offset=0`);
       if (!res.ok) throw new Error();
       const data = await res.json();
-      setPosts(data.posts && data.posts.length > 0 ? data.posts : DEMO_POSTS);
+      setPosts(data.posts || []);
       setHasMore(data.hasMore || false);
-    } catch (err) {
-      console.warn('Backend feed unavailable, showing curated community feed:', err);
-      setPosts(DEMO_POSTS);
+    } catch {
+      // Honest error state (with retry) instead of invented sample posts.
+      setPosts([]);
+      setFeedError(true);
     } finally {
       setFeedLoading(false);
     }
@@ -112,7 +112,10 @@ export default function Dashboard() {
     } catch {
       confirmed = [];
     }
-    const next = confirmed.length > 0 ? confirmed : DEMO_MATCHES;
+    // No demo fallback: an empty list honestly renders "No confirmed
+    // matches yet". Sample matches used to be shown here with ids that
+    // collide with real accounts.
+    const next = confirmed;
     const prev = prevMatchCountRef.current;
     if (prev !== null && next.length > prev) {
       const fresh = next[next.length - 1];
@@ -312,7 +315,7 @@ export default function Dashboard() {
             <div className={styles.inviteIcon}>💌</div>
             <div className={styles.inviteText}>
               <h3 className={styles.inviteTitle}>Curious about your friends' vibes?</h3>
-              <p className={styles.inviteSubtitle}>Send them the quiz to see your compatibility.</p>
+              <p className={styles.inviteSubtitle}>Send them the quiz to see if you vibe.</p>
             </div>
           </div>
           <button

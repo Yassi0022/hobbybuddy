@@ -34,28 +34,7 @@ export function AuthProvider({ children }) {
     window._authToken = null;
   };
 
-  const loginAsDemo = () => {
-    const demoData = {
-      id: '1',
-      name: 'Alex Rossi',
-      email: 'alex.rossi@hobbybuddy.com',
-      token: 'mock-jwt-demo-session-token-2026',
-      quizCompleted: true,
-      archetype: 'The Catalyst',
-    };
-    localStorage.setItem('userId', demoData.id);
-    localStorage.setItem('userName', demoData.name);
-    saveToken(demoData.token);
-    setUser({ id: demoData.id, name: demoData.name });
-    return demoData;
-  };
-
   const login = async (email, password) => {
-    // If user enters demo credentials directly
-    if (email.toLowerCase().includes('demo') && password === 'Password123!') {
-      return loginAsDemo();
-    }
-
     try {
       const res = await fetch(`${API_BASE_URL}/api/users/login`, {
         method: 'POST',
@@ -95,8 +74,10 @@ export function AuthProvider({ children }) {
       if (err.isRateLimited || err.isUnverified || err.message === 'Wrong password.' || err.message === 'No account found with this email.') {
         throw err;
       }
-      // Network unreachable fallback
-      const netErr = new Error('Server is starting up or unreachable. You can continue with Demo Mode.');
+      // Network unreachable: report honestly. There is no demo mode — a
+      // fake "Alex Rossi" session with a mock token used to be offered here,
+      // which made every page fall back to invented sample data.
+      const netErr = new Error('Server is starting up or unreachable. Please try again in a moment.');
       netErr.isNetworkError = true;
       netErr.status = 503;
       throw netErr;
@@ -151,10 +132,8 @@ export function AuthProvider({ children }) {
         // the calling page handles it with its own UI. Treating 403 as an
         // expired session used to wipe the login and redirect to /login when
         // opening a conversation.
-        if (!token?.startsWith('mock-')) {
-          removeToken();
-          window.location.href = '/login';
-        }
+        removeToken();
+        window.location.href = '/login';
       }
       return res;
     } catch {
@@ -168,7 +147,7 @@ export function AuthProvider({ children }) {
   }, [token]);
 
   return (
-    <AuthContext.Provider value={{ user, token, login, loginAsDemo, register, logout, authFetch, saveToken }}>
+    <AuthContext.Provider value={{ user, token, login, register, logout, authFetch, saveToken }}>
       {children}
     </AuthContext.Provider>
   );

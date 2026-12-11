@@ -12,7 +12,12 @@ export default function CreateEventModal({ city, onClose, onCreated }) {
   const [form, setForm] = useState({
     title: '',
     description: '',
-    location: city || '',
+    // City and venue are separate fields: the city is what listings filter
+    // on, the venue is free text. The old form stored the venue in the
+    // location field and the backend filtered on it, so an event whose
+    // venue differed from the city name vanished from every list.
+    city: city || '',
+    location: '',
     hobbyCategory: 'Social',
     maxParticipants: 15,
     date: '',
@@ -125,16 +130,31 @@ export default function CreateEventModal({ city, onClose, onCreated }) {
             />
           </div>
 
+          <div>
+            <label style={{
+              fontSize: '0.78rem', fontWeight: 600, color: 'var(--color-text-muted)',
+              marginBottom: 6, display: 'block', textTransform: 'uppercase', letterSpacing: '0.04em',
+            }}>Where exactly? *</label>
+            <input
+              type="text" value={form.location}
+              onChange={(e) => handleChange('location', e.target.value)}
+              placeholder="e.g. Parco della Caffarella"
+              style={inputStyle}
+              onFocus={(e) => { e.target.style.borderColor = 'var(--color-accent-warm)'; e.target.style.boxShadow = '0 0 0 3px rgba(194, 65, 12, 0.08)'; }}
+              onBlur={(e) => { e.target.style.borderColor = '#e2e8f0'; e.target.style.boxShadow = 'none'; }}
+            />
+          </div>
+
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
             <div>
               <label style={{
                 fontSize: '0.78rem', fontWeight: 600, color: 'var(--color-text-muted)',
                 marginBottom: 6, display: 'block', textTransform: 'uppercase', letterSpacing: '0.04em',
-              }}>Location *</label>
+              }}>City</label>
               <input
-                type="text" value={form.location}
-                onChange={(e) => handleChange('location', e.target.value)}
-                placeholder="e.g. Parco della Caffarella"
+                type="text" value={form.city}
+                onChange={(e) => handleChange('city', e.target.value)}
+                placeholder="e.g. Roma"
                 style={inputStyle}
                 onFocus={(e) => { e.target.style.borderColor = 'var(--color-accent-warm)'; e.target.style.boxShadow = '0 0 0 3px rgba(194, 65, 12, 0.08)'; }}
                 onBlur={(e) => { e.target.style.borderColor = '#e2e8f0'; e.target.style.boxShadow = 'none'; }}

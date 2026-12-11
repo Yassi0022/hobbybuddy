@@ -33,6 +33,8 @@ public class MatchingService {
     /** URL of the Python FastAPI matching engine, e.g. http://localhost:8001 or https://matching-engine.onrender.com */
     private final String fastapiUrl;
 
+    private final LocationService locationService;
+
     private final RestTemplate restTemplate;
 
     private static final String[] TRAIT_NAMES = {
@@ -44,8 +46,10 @@ public class MatchingService {
     private static final int READ_TIMEOUT_MS = 5000;
 
     public MatchingService(RestTemplateBuilder restTemplateBuilder,
-                           @Value("${fastapi.url}") String fastapiUrl) {
+                           @Value("${fastapi.url}") String fastapiUrl,
+                           LocationService locationService) {
         this.fastapiUrl = fastapiUrl;
+        this.locationService = locationService;
         this.restTemplate = restTemplateBuilder
                 .requestFactory(() -> {
                     SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
@@ -265,7 +269,14 @@ public class MatchingService {
         }
 
         double[] currentTraits = getTraitsArray(currentUser);
-        String currentUserCity = currentUser.getCity();
+        // City boost: compare NORMALIZED cities. Profiles store the city as
+        // typed ("Roma") while the resolved city is normalized ("Rome") — a
+        // raw comparison never matched, so the +10 boost never applied.
+        // Prefer the resolved city passed in (it already reflects an explicit
+        // ?city= override); fall back to the profile city.
+        String boostCity = city != null
+                ? locationService.normalizeCity(city)
+                : locationService.normalizeCity(currentUser.getCity());
         List<String> currentUserHobbies = parseHobbies(currentUser.getHobbies());
 
         List<Map<String, Object>> results = new ArrayList<>();
@@ -278,8 +289,7 @@ public class MatchingService {
             double baseScore = (1.0 - euclideanDistance(currentTraits, candidateTraits) / 223.6) * 100.0;
 
             double cityBoost = 0;
-            if (currentUserCity != null && !currentUserCity.isBlank()
-                    && currentUserCity.equalsIgnoreCase(candidate.getCity())) {
+            if (boostCity != null && boostCity.equals(locationService.normalizeCity(candidate.getCity()))) {
                 cityBoost = 10;
             }
 

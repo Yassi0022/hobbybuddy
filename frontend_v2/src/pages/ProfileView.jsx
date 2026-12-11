@@ -7,7 +7,6 @@ import { shareLink, shareToWhatsAppUrl, shareToTelegramUrl, shareToXUrl } from '
 import { ARCHETYPES } from '../utils/archetype';
 import Navbar from '../components/ui/Navbar';
 import EmptyState from '../components/ui/EmptyState';
-import { getDemoPublicProfile } from '../utils/demoData';
 
 const archetypeEmoji = (name) =>
   ARCHETYPES.find(a => a.name === name)?.emoji || '🧩';
@@ -54,15 +53,16 @@ export default function ProfileView() {
         const data = await res.json();
         setProfile(data);
         setIsSelf(String(data.id) === String(myId));
+      } else if (res.status === 404) {
+        // Never show a fake profile for an id that does not exist: the
+        // old fallback rendered a made-up "Giulia Colombo" profile (with a
+        // working Connect button) for any unknown id.
+        setError('not_found');
       } else {
-        const fallback = getDemoPublicProfile(id);
-        setProfile(fallback);
-        setIsSelf(String(fallback.id) === String(myId));
+        setError('load');
       }
     } catch {
-      const fallback = getDemoPublicProfile(id);
-      setProfile(fallback);
-      setIsSelf(String(fallback.id) === String(myId));
+      setError('load');
     } finally {
       setLoading(false);
     }

@@ -39,7 +39,9 @@ public class EventDTO {
         dto.setDescription(entity.getDescription());
         dto.setHobbyCategory(entity.getHobbyCategory());
         dto.setLocation(entity.getLocation());
-        dto.setCity(entity.getLocation());
+        // City comes from the normalized city column; fall back to the venue
+        // text only for legacy rows created before the city column existed.
+        dto.setCity(entity.getCity() != null ? entity.getCity() : entity.getLocation());
         dto.setDate(entity.getDate() != null ? entity.getDate().toString() : null);
         dto.setMaxParticipants(entity.getMaxParticipants() != null ? entity.getMaxParticipants() : 50);
         int participants = entity.getParticipants() != null ? entity.getParticipants().size() : 0;

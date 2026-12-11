@@ -193,8 +193,7 @@ export default function Landing() {
               <div className={`${styles.floatCard} ${styles.floatCardMatch}`}>
                 <div className={styles.floatCardLabel}>Vibe match</div>
                 <div className={styles.floatCardMatchRow}>
-                  <span className={styles.floatCardMatchScore}>94%</span>
-                  <span className={styles.floatCardMatchText}>You both love<br />sunrise hikes</span>
+                  <span className={styles.floatCardMatchText}>You both love sunrise hikes</span>
                 </div>
               </div>
 
@@ -205,7 +204,7 @@ export default function Landing() {
                   </span>
                   <span className={styles.floatCardTraitText}>
                     High energy
-                    <span>Matched on 4 traits</span>
+                    <span>Same energy, same pace</span>
                   </span>
                 </div>
               </div>
