@@ -23,7 +23,7 @@ export default function Privacy() {
 
       <h2 style={{ fontSize: '1.25rem', fontWeight: 700, color: '#0F172A', marginTop: '2.5rem', borderLeft: '4px solid #FF6B35', paddingLeft: '12px' }}>3. How We Use Your Data</h2>
       <ul style={{ paddingLeft: '1.2rem', fontSize: '1rem', lineHeight: 1.8, color: '#475569' }}>
-        <li><strong>Matching Algorithm:</strong> To calculate compatibility scores and suggest people who share your vibe.</li>
+        <li><strong>Matching Algorithm:</strong> To suggest people who share your vibe.</li>
         <li><strong>Profile Visibility:</strong> To display your identity card, hobbies, and prompts to other users.</li>
         <li><strong>Community Features:</strong> To enable the social feed, event organization, and messaging.</li>
         <li><strong>Platform Improvement:</strong> To analyze usage patterns and improve matching accuracy.</li>
