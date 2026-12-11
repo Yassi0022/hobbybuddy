@@ -26,6 +26,7 @@ import java.util.*;
  * GET    /api/events          → paginated event listing (internal + external)
  * POST   /api/events          → create a new event
  * POST   /api/events/{id}/join → join an event
+ * DELETE /api/events/{id}     → delete an event (creator only)
  *
  * Query params for listing:
  *   city   — filter by city (optional)
@@ -268,6 +269,43 @@ public class EventsController {
             logger.error("[Events] Failed to join event {}: {}", id, e.getMessage());
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(Map.of("error", "Failed to join event"));
+        }
+    }
+
+    // ── Delete event (creator only) ──────────────────────────────────
+
+    // There was no way to remove an event at all — not even for its
+    // creator — so duplicate test events could only be cleaned up by
+    // hand. Only the creator may delete; participants are cleared first
+    // so the join-table rows go with the event.
+    @DeleteMapping("/{id}")
+    public ResponseEntity<?> deleteEvent(@PathVariable Long id, Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Authentication required"));
+        }
+
+        try {
+            Event event = eventRepository.findById(id)
+                    .orElseThrow(() -> new RuntimeException("Event not found"));
+            User user = userRepository.findByEmail(authentication.getName())
+                    .orElseThrow(() -> new RuntimeException("User not found"));
+
+            if (event.getCreatedBy() == null || !event.getCreatedBy().getId().equals(user.getId())) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(Map.of("error", "Only the event creator can delete it"));
+            }
+
+            event.getParticipants().clear();
+            eventRepository.delete(event);
+
+            logger.info("[Events] User {} deleted event {}", user.getId(), id);
+            return ResponseEntity.ok(Map.of("message", "Event deleted"));
+        } catch (RuntimeException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            logger.error("[Events] Failed to delete event {}: {}", id, e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("error", "Failed to delete event"));
         }
     }
 }
