@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
@@ -56,6 +57,17 @@ import java.util.concurrent.TimeUnit;
 public class RateLimitFilter extends OncePerRequestFilter {
 
     private static final Logger logger = LoggerFactory.getLogger(RateLimitFilter.class);
+
+    /**
+     * Kill-switch for the limiter ({@code app.rate-limit.enabled}, default true).
+     * The *IT suites share one JVM and one client IP (127.0.0.1), so the
+     * production limits (5 registrations / 15 min, 10 forgot-password /
+     * 15 min) would be exhausted by the suite itself and unrelated tests
+     * would 429. The test profile disables the filter; the dedicated
+     * {@code PasswordResetRateLimitIT} re-enables it explicitly.
+     */
+    @Value("${app.rate-limit.enabled:true}")
+    private boolean enabled;
 
     // ── Configuration ──────────────────────────────────────────────────
 
@@ -138,6 +150,11 @@ public class RateLimitFilter extends OncePerRequestFilter {
                                     HttpServletResponse response,
                                     FilterChain chain)
             throws ServletException, IOException {
+
+        if (!enabled) {
+            chain.doFilter(request, response);
+            return;
+        }
 
         if (!"POST".equalsIgnoreCase(request.getMethod())) {
             chain.doFilter(request, response);
