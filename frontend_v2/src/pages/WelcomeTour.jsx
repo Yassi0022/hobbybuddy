@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import styles from '../styles/welcome-tour.module.css';
 
 const STEPS_KEY = 'hb_onboarding_steps';
 const DONE_KEY = 'hb_onboarding_done';
@@ -87,78 +88,83 @@ export default function WelcomeTour() {
   };
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--color-bg-base, #faf9f6)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '2rem 1.5rem' }}>
-      <div style={{
-        maxWidth: '560px',
-        width: '100%',
-        background: '#ffffff',
-        borderRadius: '24px',
-        padding: '3rem 2.5rem',
-        border: '1px solid rgba(0, 0, 0, 0.06)',
-        boxShadow: '0 12px 40px rgba(194, 65, 12, 0.08)',
-        position: 'relative',
-      }}>
-        <span style={{
-          display: 'inline-block', padding: '4px 14px', borderRadius: '999px',
-          background: 'rgba(194, 65, 12, 0.08)', color: 'var(--color-primary, #c2410c)',
-          fontSize: '0.8rem', fontWeight: 700, textTransform: 'uppercase',
-          letterSpacing: '0.05em', marginBottom: '0.75rem',
-        }}>
+    <div className={styles.page}>
+      <div className={`${styles.orb} ${styles.orbOne}`} aria-hidden="true" />
+      <div className={`${styles.orb} ${styles.orbTwo}`} aria-hidden="true" />
+
+      <div className={styles.card}>
+        <span className={styles.eyebrow}>
           {allDone || skipped ? 'All set' : 'Get started'}
         </span>
 
-        <h1 style={{ fontSize: '1.9rem', fontWeight: 800, color: 'var(--color-ink, #1a1a2e)', marginBottom: '0.5rem' }}>
-          {allDone || skipped ? 'You’re ready to meet people 🎉' : 'Welcome to HobbyBuddy!'}
+        <h1 className={styles.title}>
+          {allDone || skipped ? (
+            <>You’re ready to <span className={styles.titleAccent}>meet people</span> 🎉</>
+          ) : (
+            <>Welcome to <span className={styles.titleAccent}>HobbyBuddy!</span></>
+          )}
         </h1>
-        <p style={{ color: 'var(--color-text-muted, #64748b)', fontSize: '0.98rem', lineHeight: 1.65, marginBottom: '1.5rem' }}>
+        <p className={styles.subtitle}>
           {allDone || skipped
             ? 'Your profile is set up. Your first matches are waiting — go say hello.'
             : 'Three quick steps and you’re in. Skip anytime — nothing here blocks you.'}
         </p>
 
+        {(allDone || skipped) && (
+          <div className={styles.celebration}>
+            <span className={styles.celebrationIcon}>
+              <i className="fas fa-check"></i>
+            </span>
+            <span className={styles.celebrationText}>
+              Onboarding complete — nice work.
+              <span>Your matches are based on your quiz and hobbies, so the more you share, the better they get.</span>
+            </span>
+          </div>
+        )}
+
         {/* Progress bar */}
-        <div style={{ marginBottom: '2rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', fontWeight: 700, color: 'var(--color-text-muted)', marginBottom: 6 }}>
-            <span>{doneCount} of {ONBOARDING_STEPS.length} steps done</span>
+        <div className={styles.progressWrap}>
+          <div className={styles.progressLabelRow}>
+            <span><strong>{doneCount}</strong> of {ONBOARDING_STEPS.length} steps done</span>
             <span>{progress}%</span>
           </div>
-          <div role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} aria-label="Onboarding progress"
-            style={{ height: 8, borderRadius: 999, background: '#e2e8f0', overflow: 'hidden' }}>
-            <div style={{ width: `${progress}%`, height: '100%', background: 'var(--color-primary, #c2410c)', borderRadius: 999, transition: 'width 0.3s ease' }} />
+          <div
+            role="progressbar"
+            aria-valuenow={progress}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label="Onboarding progress"
+            className={styles.progressTrack}
+          >
+            <div className={styles.progressFill} style={{ width: `${progress}%` }} />
           </div>
         </div>
 
         {/* Steps */}
-        <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 12, marginBottom: '2rem' }}>
+        <ol className={styles.steps}>
           {ONBOARDING_STEPS.map((step, i) => {
             const done = doneSteps.includes(i);
             return (
-              <li key={i} style={{
-                display: 'flex', gap: 14, alignItems: 'center',
-                border: `1px solid ${done ? 'rgba(5, 150, 105, 0.3)' : 'var(--color-border, #e2e8f0)'}`,
-                background: done ? '#f0fdf4' : '#f8fafc',
-                borderRadius: 16, padding: '14px 16px',
-              }}>
-                <div style={{
-                  width: 44, height: 44, borderRadius: 12, flexShrink: 0,
-                  background: done ? '#059669' : 'var(--color-primary, #c2410c)',
-                  color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  fontSize: '1rem',
-                }}>
+              <li
+                key={step.title}
+                className={done ? `${styles.step} ${styles.stepDone}` : styles.step}
+                style={{ animationDelay: `${i * 0.08}s` }}
+              >
+                <div className={done ? `${styles.stepIcon} ${styles.stepIconDone}` : styles.stepIcon}>
                   <i className={`fas ${done ? 'fa-check' : step.icon}`}></i>
+                  {!done && <span className={styles.stepNumber}>{i + 1}</span>}
                 </div>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>
-                    {i + 1}. {step.title} {done && <span style={{ color: '#059669', fontSize: '0.78rem' }}>· Done</span>}
+                <div className={styles.stepBody}>
+                  <div className={styles.stepTitle}>
+                    {step.title} {done && <span className={styles.stepTitleDone}>· Done</span>}
                   </div>
-                  <div style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)', marginTop: 2 }}>{step.body}</div>
+                  <div className={styles.stepDesc}>{step.body}</div>
                 </div>
                 {!done && (
                   <Link
                     to={step.to}
                     onClick={() => markStepDone(i)}
-                    className="btn-primary"
-                    style={{ padding: '10px 16px', fontSize: '0.82rem', whiteSpace: 'nowrap' }}
+                    className={styles.stepCta}
                   >
                     {step.cta}
                   </Link>
@@ -169,20 +175,18 @@ export default function WelcomeTour() {
         </ol>
 
         {/* Actions */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
+        <div className={styles.actions}>
           {allDone || skipped ? (
             <>
               <button
                 onClick={handleRedo}
-                className="btn-secondary"
-                style={{ padding: '12px 20px', fontSize: '0.9rem' }}
+                className={styles.btnSecondary}
               >
                 Redo onboarding
               </button>
               <button
                 onClick={handleFinish}
-                className="btn-primary"
-                style={{ padding: '12px 28px', fontSize: '0.95rem' }}
+                className={styles.btnPrimary}
               >
                 Discover matches <i className="fas fa-arrow-right"></i>
               </button>
@@ -191,12 +195,11 @@ export default function WelcomeTour() {
             <>
               <button
                 onClick={handleSkip}
-                className="btn-secondary"
-                style={{ padding: '12px 20px', fontSize: '0.9rem' }}
+                className={styles.btnSecondary}
               >
                 Skip for now
               </button>
-              <Link to="/dashboard" onClick={() => localStorage.setItem(DONE_KEY, '1')} className="btn-primary" style={{ padding: '12px 28px', fontSize: '0.95rem' }}>
+              <Link to="/dashboard" onClick={() => localStorage.setItem(DONE_KEY, '1')} className={styles.btnPrimary}>
                 Go to Dashboard <i className="fas fa-arrow-right"></i>
               </Link>
             </>
