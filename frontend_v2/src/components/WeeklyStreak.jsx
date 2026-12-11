@@ -42,9 +42,18 @@ export default function WeeklyStreak() {
     const headers = { Authorization: `Bearer ${token}` };
     (async () => {
       try {
+        // Send the USER's local date with both calls: the server runs on
+        // UTC, so at 00:36 CET on a Saturday it is still Friday in UTC and
+        // the streak used to mark Friday active while the user's Saturday
+        // stayed inactive. dayKey() is local-timezone based (see below).
+        const todayKey = dayKey(new Date());
         // Record today first (idempotent), then read the server streak.
-        await fetch(`${API_BASE_URL}/api/activity/ping`, { method: 'POST', headers });
-        const res = await fetch(`${API_BASE_URL}/api/activity/streak`, { headers });
+        await fetch(`${API_BASE_URL}/api/activity/ping`, {
+          method: 'POST',
+          headers: { ...headers, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ date: todayKey }),
+        });
+        const res = await fetch(`${API_BASE_URL}/api/activity/streak?date=${todayKey}`, { headers });
         if (!res.ok) return;
         const data = await res.json();
         if (!cancelled && data && data.source === 'server' && Array.isArray(data.activeDaysThisWeek)) {
