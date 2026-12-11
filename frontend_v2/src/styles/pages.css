@@ -55,7 +55,7 @@ form { display: flex; flex-direction: column; gap: 20px; }
 }
 .form-group label i { margin-right: 6px; color: var(--color-accent-warm); }
 
-input[type="text"], input[type="email"], input[type="password"] {
+input[type="text"], input[type="email"], input[type="password"], input[type="number"] {
     width: 100%;
     padding: 14px 16px;
     background: var(--color-input-bg);
