@@ -8,6 +8,20 @@ import { DEMO_EVENTS } from '../utils/demoData';
  *
  * Supports: city, hobby, source (internal/external/all), pagination.
  */
+
+// When the API has no events for the area, demo events are shown instead.
+// Put events from the user's city first (previously the demo list was all
+// Milan, so a Rome user only ever saw Milan events).
+const preferCity = (list, city) => {
+  if (!city) return list;
+  const wanted = city.trim().toLowerCase();
+  return [...list].sort((a, b) => {
+    const aMatch = (a.city || '').trim().toLowerCase() === wanted ? 0 : 1;
+    const bMatch = (b.city || '').trim().toLowerCase() === wanted ? 0 : 1;
+    return aMatch - bMatch;
+  });
+};
+
 export default function useEvents(city, buildParams, initialFilters = {}) {
   const { authFetch } = useAuth();
   const [events, setEvents] = useState([]);
@@ -36,19 +50,19 @@ export default function useEvents(city, buildParams, initialFilters = {}) {
       if (json.events && json.events.length > 0) {
         setEvents(json.events);
       } else {
-        setEvents(DEMO_EVENTS);
+        setEvents(preferCity(DEMO_EVENTS, city));
       }
       setPagination(json.pagination || { page: 0, size: 12, totalElements: DEMO_EVENTS.length, totalPages: 1 });
       setFallback(json.fallback || null);
       setLocation(json.location || null);
     } catch (err) {
       setError(err?.message || 'Failed to load events');
-      setEvents(DEMO_EVENTS);
+      setEvents(preferCity(DEMO_EVENTS, city));
       setPagination({ page: 0, size: 12, totalElements: DEMO_EVENTS.length, totalPages: 1 });
     } finally {
       setLoading(false);
     }
-  }, [authFetch, buildParams, filters, pagination.size]);
+  }, [authFetch, buildParams, filters, pagination.size, city]);
 
   useEffect(() => {
     const timer = setTimeout(() => fetchEvents(0), 0);
