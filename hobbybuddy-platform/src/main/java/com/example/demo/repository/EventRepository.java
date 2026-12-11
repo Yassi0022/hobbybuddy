@@ -11,37 +11,40 @@ import java.util.List;
 
 public interface EventRepository extends JpaRepository<Event, Long> {
 
-    @Query("SELECT e FROM Event e WHERE (:city IS NULL OR e.location = :city) AND (:hobby IS NULL OR e.hobbyCategory = :hobby) ORDER BY e.date ASC")
+    // NOTE: city filtering always uses e.city (the normalized city column),
+    // never e.location (free-text venue). Filtering on location made events
+    // undiscoverable the moment the venue differed from the city name.
+    @Query("SELECT e FROM Event e WHERE (:city IS NULL OR e.city = :city) AND (:hobby IS NULL OR e.hobbyCategory = :hobby) ORDER BY e.date ASC")
     List<Event> findByFilters(@Param("city") String city, @Param("hobby") String hobby);
 
     /**
      * Paginated upcoming events in a city (date >= now), sorted ascending.
      */
-    @Query("SELECT e FROM Event e WHERE e.location = :city AND e.date >= CURRENT_TIMESTAMP ORDER BY e.date ASC")
+    @Query("SELECT e FROM Event e WHERE e.city = :city AND e.date >= CURRENT_TIMESTAMP ORDER BY e.date ASC")
     Page<Event> findUpcomingByCity(@Param("city") String city, Pageable pageable);
 
     /**
      * Count upcoming events in a city.
      */
-    @Query("SELECT COUNT(e) FROM Event e WHERE e.location = :city AND e.date >= CURRENT_TIMESTAMP")
+    @Query("SELECT COUNT(e) FROM Event e WHERE e.city = :city AND e.date >= CURRENT_TIMESTAMP")
     long countUpcomingByCity(@Param("city") String city);
 
     /**
      * Count distinct users who created events in a city.
      */
-    @Query("SELECT COUNT(DISTINCT e.createdBy.id) FROM Event e WHERE e.location = :city")
+    @Query("SELECT COUNT(DISTINCT e.createdBy.id) FROM Event e WHERE e.city = :city")
     int countDistinctUsersInCity(@Param("city") String city);
 
     /**
      * Paginated events by city and hobby category.
      */
-    @Query("SELECT e FROM Event e WHERE (:city IS NULL OR e.location = :city) AND (:hobby IS NULL OR e.hobbyCategory = :hobby) ORDER BY e.date ASC")
+    @Query("SELECT e FROM Event e WHERE (:city IS NULL OR e.city = :city) AND (:hobby IS NULL OR e.hobbyCategory = :hobby) ORDER BY e.date ASC")
     Page<Event> findPageByFilters(@Param("city") String city, @Param("hobby") String hobby, Pageable pageable);
 
     /**
      * Count events matching city + hobby filter.
      */
-    @Query("SELECT COUNT(e) FROM Event e WHERE (:city IS NULL OR e.location = :city) AND (:hobby IS NULL OR e.hobbyCategory = :hobby)")
+    @Query("SELECT COUNT(e) FROM Event e WHERE (:city IS NULL OR e.city = :city) AND (:hobby IS NULL OR e.hobbyCategory = :hobby)")
     long countByFilters(@Param("city") String city, @Param("hobby") String hobby);
 
     void deleteByCreatedBy(com.example.demo.model.User user);
