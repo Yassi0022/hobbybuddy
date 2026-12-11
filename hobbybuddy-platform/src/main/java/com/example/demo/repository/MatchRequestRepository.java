@@ -15,8 +15,14 @@ public interface MatchRequestRepository extends JpaRepository<MatchRequest, Long
     @Query("SELECT mr FROM MatchRequest mr WHERE mr.requester = :a AND mr.candidate = :b AND mr.status = com.example.demo.model.MatchRequest.Status.PENDING")
     Optional<MatchRequest> findPendingBetween(@Param("a") User a, @Param("b") User b);
 
-    /** All requests where the given user is either requester or candidate. */
-    @Query("SELECT mr FROM MatchRequest mr WHERE mr.requester = :user OR mr.candidate = :user ORDER BY mr.updatedAt DESC")
+    /**
+     * All requests where the given user is either requester or candidate.
+     * JOIN FETCH is required: requester/candidate are LAZY and
+     * spring.jpa.open-in-view=false, so without it the controller hits a
+     * LazyInitializationException when reading buddy details (the list
+     * endpoint used to 500 whenever the user had any request).
+     */
+    @Query("SELECT mr FROM MatchRequest mr JOIN FETCH mr.requester JOIN FETCH mr.candidate WHERE mr.requester = :user OR mr.candidate = :user ORDER BY mr.updatedAt DESC")
     List<MatchRequest> findAllInvolving(@Param("user") User user);
 
     /** All pending requests where the given user is the candidate (incoming requests). */
