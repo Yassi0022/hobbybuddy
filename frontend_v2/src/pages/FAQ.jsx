@@ -12,7 +12,7 @@ const FAQS = [
     category: 'Matching & Quiz',
     icon: 'fa-brain',
     question: 'How does the friendship matching algorithm work?',
-    answer: 'Our algorithm blends your Big Five personality traits (the "vibe score") with shared hobbies and location. You get matched based on psychological compatibility and conversational resonance, avoiding random awkward encounters.'
+    answer: 'Our algorithm blends your Big Five personality traits with shared hobbies and location. You get matched based on psychological compatibility and conversational resonance, avoiding random awkward encounters.'
   },
   {
     category: 'Community & Events',
