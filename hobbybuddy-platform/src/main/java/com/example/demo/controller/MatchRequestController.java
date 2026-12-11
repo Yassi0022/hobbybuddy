@@ -110,7 +110,7 @@ public class MatchRequestController {
         ));
     }
 
-     * P1 item 1: @Transactional — requester/candidate are LAZY and
+    /* P1 item 1: @Transactional — requester/candidate are LAZY and
      * open-in-view is false in prod. {@code confirm} reads
      * {@code mr.getCandidate().getName()} for the WS notification, which
      * used to throw LazyInitializationException (HTTP 500) outside a
