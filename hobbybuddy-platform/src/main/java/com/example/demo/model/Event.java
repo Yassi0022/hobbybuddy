@@ -23,7 +23,16 @@ public class Event {
     private String hobbyCategory;
 
     @Column(nullable = false)
-    private String location; // City string
+    private String location; // Venue / area free text (e.g. "Villa Borghese, Roma")
+
+    /**
+     * Normalized city this event belongs to (e.g. "Rome"), used for all
+     * city filtering. Kept separate from {@link #location}: the venue text
+     * a user types must never be used as the city filter, or the event
+     * becomes undiscoverable the moment the venue differs from the city.
+     */
+    @Column
+    private String city;
 
     @Column
     private Double latitude;
@@ -94,6 +103,14 @@ public class Event {
 
     public void setLocation(String location) {
         this.location = location;
+    }
+
+    public String getCity() {
+        return city;
+    }
+
+    public void setCity(String city) {
+        this.city = city;
     }
 
     public Double getLatitude() {
