@@ -1,4 +1,6 @@
-import { useState, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import { useAuth } from '../context/useAuth';
+import { API_BASE_URL } from '../utils/constants';
 
 const CITY_STORAGE_KEY = 'hb_user_city';
 const GEO_STORAGE_KEY = 'hb_geo_tried';
@@ -10,13 +12,19 @@ const LNG_STORAGE_KEY = 'hb_lng';
  *
  * Location resolution chain:
  *   1. Explicitly set city (manual input, persisted to localStorage)
- *   2. Browser geolocation (one-time consent, persisted coords)
- *   3. null (triggers "set your city" fallback in UI)
+ *   2. City saved in the user profile (fetched once on mount)
+ *   3. Browser geolocation (one-time consent, persisted coords)
+ *   4. null (triggers "set your city" fallback in UI)
+ *
+ * The profile city used to be skipped entirely, so the pill kept saying
+ * "Set your city" even after the user had saved Roma in their profile —
+ * while the backend was already filtering by that profile city.
  *
  * Provides geolocation consent flow: requests permission once per session,
  * stores result, and lets the user override with manual city input anytime.
  */
 export default function useLocation() {
+  const { authFetch } = useAuth();
   const [city, setCity] = useState(() => localStorage.getItem(CITY_STORAGE_KEY) || '');
   const [lat, setLat] = useState(() => localStorage.getItem(LAT_STORAGE_KEY) || null);
   const [lng, setLng] = useState(() => localStorage.getItem(LNG_STORAGE_KEY) || null);
@@ -24,6 +32,20 @@ export default function useLocation() {
     if (localStorage.getItem(GEO_STORAGE_KEY)) return 'done';
     return 'idle'; // 'idle' | 'requesting' | 'done' | 'denied'
   });
+
+  // Pick up the city saved in the profile when no manual city is stored.
+  // A manual city always wins and is never overwritten by the profile.
+  useEffect(() => {
+    if (localStorage.getItem(CITY_STORAGE_KEY)) return;
+    let cancelled = false;
+    authFetch(`${API_BASE_URL}/api/users/me`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.city) setCity(data.city);
+      })
+      .catch(() => { /* no profile city: the pill stays "Set your city" */ });
+    return () => { cancelled = true; };
+  }, [authFetch]);
 
   // Try geolocation once per session (non-blocking)
   const requestGeolocation = useCallback(() => {
