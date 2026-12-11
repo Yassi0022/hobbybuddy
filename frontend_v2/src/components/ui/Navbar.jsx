@@ -18,6 +18,7 @@ export default function Navbar({ brandLink = '/dashboard', showLinks }) {
     { to: '/matches', label: 'Matches' },
     { to: '/messages', label: 'Messages' },
     { to: '/events', label: 'Events' },
+    { to: '/invite', label: 'Invite' },
     { to: '/profile', label: 'Profile' },
   ];
 

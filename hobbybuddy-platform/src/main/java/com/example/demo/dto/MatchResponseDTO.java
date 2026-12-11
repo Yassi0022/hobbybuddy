@@ -9,6 +9,12 @@ public class MatchResponseDTO {
     private String archetype;
     private String hobbies;
     private int compatibilityPercentage;
+    /**
+     * Qualitative label from the one canonical scale (MatchingService.scoreToLabel):
+     * "Perfect vibe" / "Top match" / "Strong fit" / "Good energy" / "Different vibe".
+     * Scores stay internal-only for ranking; the label is what surfaces to users.
+     */
+    private String matchLabel;
     private List<String> sharedStrengths;
     private List<String> complementaryTraits;
     private List<Map<String, Object>> traitBreakdowns;
@@ -32,6 +38,8 @@ public class MatchResponseDTO {
     public void setHobbies(String hobbies) { this.hobbies = hobbies; }
     public int getCompatibilityPercentage() { return compatibilityPercentage; }
     public void setCompatibilityPercentage(int compatibilityPercentage) { this.compatibilityPercentage = compatibilityPercentage; }
+    public String getMatchLabel() { return matchLabel; }
+    public void setMatchLabel(String matchLabel) { this.matchLabel = matchLabel; }
     public List<String> getSharedStrengths() { return sharedStrengths; }
     public void setSharedStrengths(List<String> sharedStrengths) { this.sharedStrengths = sharedStrengths; }
     public List<String> getComplementaryTraits() { return complementaryTraits; }

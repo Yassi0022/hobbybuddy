@@ -32,6 +32,11 @@ export default function useLocation() {
     if (localStorage.getItem(GEO_STORAGE_KEY)) return 'done';
     return 'idle'; // 'idle' | 'requesting' | 'done' | 'denied'
   });
+  // "Explore all" mode: ignore every location filter and ask the backend
+  // for everyone (all=true). Clearing the manual city alone did NOT do
+  // this — the backend fell back to the profile city, or returned empty
+  // people + a noLocation fallback when there was no profile city.
+  const [exploreAll, setExploreAll] = useState(false);
 
   // Pick up the city saved in the profile when no manual city is stored.
   // A manual city always wins and is never overwritten by the profile.
@@ -74,9 +79,10 @@ export default function useLocation() {
     );
   }, []);
 
-  // Manual city override
+  // Manual city override — picking a city leaves "explore all" mode.
   const setManualCity = useCallback((newCity) => {
     const trimmed = newCity.trim();
+    setExploreAll(false);
     setCity(trimmed);
     if (trimmed) {
       localStorage.setItem(CITY_STORAGE_KEY, trimmed);
@@ -85,17 +91,34 @@ export default function useLocation() {
     }
   }, []);
 
+  // Enter "explore all" mode: drop the manual city and ask the API for
+  // everyone, everywhere (all=true). The profile-city fallback must not
+  // re-apply — buildParams omits city/lat/lng while this is on.
+  const exploreAllUsers = useCallback(() => {
+    setExploreAll(true);
+    setCity('');
+    localStorage.removeItem(CITY_STORAGE_KEY);
+  }, []);
+
+  const clearExploreAll = useCallback(() => {
+    setExploreAll(false);
+  }, []);
+
   // Build query params for API calls
   const buildParams = useCallback((extra = {}) => {
     const params = new URLSearchParams();
-    if (city) params.set('city', city);
-    if (lat) params.set('lat', lat);
-    if (lng) params.set('lng', lng);
+    if (exploreAll) {
+      params.set('all', 'true');
+    } else {
+      if (city) params.set('city', city);
+      if (lat) params.set('lat', lat);
+      if (lng) params.set('lng', lng);
+    }
     Object.entries(extra).forEach(([k, v]) => {
       if (v !== null && v !== undefined && v !== '') params.set(k, v);
     });
     return params.toString();
-  }, [city, lat, lng]);
+  }, [city, lat, lng, exploreAll]);
 
   return {
     city,
@@ -106,5 +129,8 @@ export default function useLocation() {
     requestGeolocation,
     buildParams,
     hasLocation: !!(city || (lat && lng)),
+    exploreAll,
+    exploreAllUsers,
+    clearExploreAll,
   };
 }

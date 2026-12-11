@@ -25,7 +25,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * <p>Separate class with {@code @DirtiesContext} to ensure a fresh rate limiter.
  * Each test uses a distinct {@code X-Forwarded-For} IP to avoid bucket sharing.
  */
-@SpringBootTest
+@SpringBootTest(properties = "app.rate-limit.enabled=true")
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @DirtiesContext(classMode = DirtiesContext.ClassMode.BEFORE_CLASS)

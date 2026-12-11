@@ -74,7 +74,11 @@
 
     <style>
         :root{--bg:#fff8f5;--fg:#2d1810;--accent:#c2410c;--card:#fff;--shadow:rgba(194,65,12,0.08)}
-        @media(prefers-color-scheme:dark){:root{--bg:#1a0d08;--fg:#f8eadd;--card:#2a140d;--shadow:rgba(194,65,12,0.15)}}
+        /* NOTE: no dark theme exists — app CSS has no .dark selectors and
+           variables.css hardcodes a light body background. A dark
+           prefers-color-scheme block used to live here, but it only tinted
+           the pre-hydration shell and snapped back to light once the app
+           loaded, so it was removed rather than left half-working. */
         html{scroll-behavior:smooth}
         body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:var(--bg);color:var(--fg);margin:0;padding:0;line-height:1.65}
         a{color:var(--accent);text-decoration:none}
@@ -92,9 +96,6 @@
         /* Error */
         .error-box{text-align:center;padding:3rem 1.5rem;background:var(--card);border-radius:16px;box-shadow:0 8px 30px var(--shadow)}
         .btn-hover:hover{transform:translateY(-2px);box-shadow:0 12px 30px var(--shadow);transition:all .2s ease}
-        /* Dark mode toggle */
-        .dark-toggle{position:fixed;bottom:1rem;right:1rem;background:var(--accent);color:#fff;border:none;border-radius:999px;padding:.5rem 1rem;font-weight:600;cursor:pointer;z-index:10000}
-        .dark-toggle:hover{opacity:.9}
         /* Mobile hamburger */
         .hamburger{display:none;flex-direction:column;gap:4px;background:none;border:none;cursor:pointer;padding:.5rem}
         .hamburger span{width:24px;height:3px;background:var(--fg);border-radius:2px;transition:.2s}
@@ -109,9 +110,7 @@
 </head>
 <body>
     <div id="root"></div>
-    <button class="dark-toggle" onclick="document.documentElement.classList.toggle('dark');localStorage.setItem('theme',document.documentElement.classList.contains('dark')?'dark':'light')" aria-label="Toggle dark mode">🌙</button>
     <script>
-    if(localStorage.getItem('theme')==='dark')document.documentElement.classList.add('dark');
     function validateEmail(v){return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);}
     function showToast(msg,type='success'){const t=document.createElement('div');t.className='toast';t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),3000);}
     </script>

@@ -11,6 +11,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.security.core.Authentication;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.ArrayList;
@@ -109,7 +110,15 @@ public class MatchRequestController {
         ));
     }
 
+    /* P1 item 1: @Transactional — requester/candidate are LAZY and
+     * open-in-view is false in prod. {@code confirm} reads
+     * {@code mr.getCandidate().getName()} for the WS notification, which
+     * used to throw LazyInitializationException (HTTP 500) outside a
+     * session. (decline / submitFeedback only touch proxy ids, but are
+     * annotated the same way so a future lazy read cannot 500 them.)
+     */
     @PatchMapping("/{id}/confirm")
+    @Transactional
     public ResponseEntity<?> confirm(@PathVariable Long id, Authentication auth) {
         User user = userRepository.findByEmail(auth.getName())
                 .orElseThrow(() -> new IllegalStateException("Authenticated user not found in database"));
@@ -157,6 +166,7 @@ public class MatchRequestController {
     }
 
     @PostMapping("/{id}/decline")
+    @Transactional
     public ResponseEntity<?> decline(@PathVariable Long id, Authentication auth) {
         User user = userRepository.findByEmail(auth.getName())
                 .orElseThrow(() -> new IllegalStateException("Authenticated user not found in database"));
@@ -188,6 +198,7 @@ public class MatchRequestController {
     }
 
     @PostMapping("/{id}/feedback")
+    @Transactional
     public ResponseEntity<?> submitFeedback(@PathVariable Long id,
                                             @RequestBody Map<String, Object> body,
                                             Authentication auth) {

@@ -33,6 +33,16 @@ public class MatchingService {
     /** URL of the Python FastAPI matching engine, e.g. http://localhost:8001 or https://matching-engine.onrender.com */
     private final String fastapiUrl;
 
+    /**
+     * Shared secret for the matching engine (P1 item 10). The engine is a
+     * public Render web service and its /calculate-match endpoint used to
+     * accept unauthenticated calls from anyone. When this is set, the
+     * engine requires the same value as its MATCHING_API_KEY env var in
+     * the X-Matching-Api-Key header. Unset = no header sent (local dev).
+     * The value itself is set in the Render dashboard, never in the repo.
+     */
+    private final String fastapiApiKey;
+
     private final LocationService locationService;
 
     private final RestTemplate restTemplate;
@@ -41,14 +51,112 @@ public class MatchingService {
             "openness", "conscientiousness", "extraversion", "agreeableness", "neuroticism"
     };
 
+    /** Vibe display names, matching the Python engine (TRAIT_VIBE_NAMES). */
+    private static final String[] TRAIT_VIBE_NAMES = {
+            "Curiosity", "Steadiness", "Energy", "Empathy", "Calm"
+    };
+
+    // ── Canonical scorer (P1 item 10) ────────────────────────────────────────
+    //
+    // ONE scorer, ported 1:1 from matching-engine/main.py (compute_final_score):
+    // weighted Manhattan distance → saturating gap penalties on the
+    // high-importance traits → tiny complementarity bonuses → clamp →
+    // calibration curve (power 1.15) → 0–100 int. The old Java fallback was
+    // unweighted Euclidean, so the same pair scored differently depending
+    // on whether the Python engine was reachable (uniform 10-pt gap:
+    // Python 92, Java 90). Both calculateMatchesJava and discoverMatches
+    // now use this. Scores stay internal-only: they drive ranking, and the
+    // UI shows only the qualitative label (never a number).
+    //
+    // Trait vector layout (same as Python _to_vector and getTraitsArray):
+    //   [0] openness, [1] conscientiousness, [2] extraversion,
+    //   [3] agreeableness, [4] calm = 100 - neuroticism.
+
+    /** Manhattan weights per trait index (Python MANHATTAN_WEIGHTS). */
+    private static final double[] MANHATTAN_WEIGHTS = {0.14, 0.24, 0.16, 0.24, 0.22};
+
+    /** Gap penalties: {trait index, gap threshold, max penalty} (Python GAP_PENALTIES). */
+    private static final double[][] GAP_PENALTIES = {
+            {3, 35, 0.10},  // Empathy
+            {4, 35, 0.12},  // Calm
+            {1, 40, 0.08},  // Steadiness
+            {0, 45, 0.05},  // Curiosity
+            {2, 45, 0.05},  // Energy
+    };
+
+    /** Complementarity bonuses: {trait index, gap min, gap max, max bonus} (Python COMPLEMENTARITY_BONUSES). */
+    private static final double[][] COMPLEMENTARITY_BONUSES = {
+            {2, 8, 18, 0.03},  // Energy
+            {0, 6, 16, 0.02},  // Curiosity
+    };
+
+    private static final double CALIBRATION_POWER = 1.15;
+
+    /** Canonical 0–100 score for two trait vectors (Python compute_final_score). */
+    static int computeCanonicalScore(double[] t1, double[] t2) {
+        double weightedAbsDiffSum = 0.0;
+        for (int i = 0; i < TRAIT_NAMES.length; i++) {
+            weightedAbsDiffSum += MANHATTAN_WEIGHTS[i] * Math.abs(t1[i] - t2[i]) / 100.0;
+        }
+        double baseSimilarity = 1.0 - weightedAbsDiffSum;
+
+        double totalPenalty = 0.0;
+        for (double[] p : GAP_PENALTIES) {
+            int idx = (int) p[0];
+            totalPenalty += saturatingPenalty(Math.abs(t1[idx] - t2[idx]), p[1], p[2]);
+        }
+
+        double totalBonus = 0.0;
+        for (double[] b : COMPLEMENTARITY_BONUSES) {
+            int idx = (int) b[0];
+            totalBonus += complementarityBonus(Math.abs(t1[idx] - t2[idx]), b[1], b[2], b[3]);
+        }
+
+        double raw = baseSimilarity - totalPenalty + totalBonus;
+        double clamped = Math.max(0.0, Math.min(1.0, raw));
+        return (int) Math.round(Math.pow(clamped, CALIBRATION_POWER) * 100);
+    }
+
+    private static double saturatingPenalty(double gap, double threshold, double maxPenalty) {
+        if (gap <= threshold) return 0.0;
+        double excess = gap - threshold;
+        if (excess >= 20.0) return maxPenalty;
+        double t = excess / 20.0;
+        return maxPenalty * (t * t);
+    }
+
+    private static double complementarityBonus(double gap, double gapMin, double gapMax, double maxBonus) {
+        if (gap < gapMin || gap > gapMax) return 0.0;
+        double midpoint = (gapMin + gapMax) / 2.0;
+        double halfWidth = (gapMax - gapMin) / 2.0;
+        double dist = Math.abs(gap - midpoint) / halfWidth;
+        return maxBonus * 0.5 * (1.0 + Math.cos(Math.PI * dist));
+    }
+
+    /**
+     * THE one label set (Python MATCH_LABEL_THRESHOLDS). Every surface —
+     * Matches, find-buddy and Discover — labels a score with this scale,
+     * so the same pair can no longer be "Perfect vibe" in one place and
+     * "Top match" in another.
+     */
+    static String scoreToLabel(int score) {
+        if (score >= 90) return "Perfect vibe";
+        if (score >= 78) return "Top match";
+        if (score >= 62) return "Strong fit";
+        if (score >= 45) return "Good energy";
+        return "Different vibe";
+    }
+
     /** Connect and read timeouts in milliseconds for outbound matching-engine calls. */
     private static final int CONNECT_TIMEOUT_MS = 3000;
     private static final int READ_TIMEOUT_MS = 5000;
 
     public MatchingService(RestTemplateBuilder restTemplateBuilder,
                            @Value("${fastapi.url}") String fastapiUrl,
+                           @Value("${fastapi.api.key:}") String fastapiApiKey,
                            LocationService locationService) {
         this.fastapiUrl = fastapiUrl;
+        this.fastapiApiKey = fastapiApiKey;
         this.locationService = locationService;
         this.restTemplate = restTemplateBuilder
                 .requestFactory(() -> {
@@ -66,7 +174,7 @@ public class MatchingService {
      * Find the best matches for {@code currentUser} among {@code allUsers}.
      * <p>
      * Delegates to the Python FastAPI matching engine when available.
-     * Falls back to the pure-Java Euclidean implementation if the engine is unreachable.
+     * Falls back to the pure-Java canonical implementation if the engine is unreachable.
      *
      * @return top 5 matches, sorted by compatibility percentage descending
      */
@@ -117,6 +225,9 @@ public class MatchingService {
 
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
+        if (fastapiApiKey != null && !fastapiApiKey.isBlank()) {
+            headers.set("X-Matching-Api-Key", fastapiApiKey);
+        }
         HttpEntity<MatchRequestDTO> entity = new HttpEntity<>(requestDTO, headers);
 
         ResponseEntity<PythonMatchResponseDTO[]> response = restTemplate.postForEntity(
@@ -143,6 +254,10 @@ public class MatchingService {
                     py.getCompatibilityScore()
             );
             dto.setId(matchUser.getId());
+            // Label is derived from the score with the one canonical scale,
+            // not trusted from the engine's string (same thresholds today,
+            // but the scale must stay single-sourced here).
+            dto.setMatchLabel(scoreToLabel(py.getCompatibilityScore()));
             dto.setSharedStrengths(py.getSharedStrengths());
             dto.setComplementaryTraits(py.getComplementaryTraits());
             dto.setTraitBreakdowns(py.getTraitBreakdowns());
@@ -153,30 +268,27 @@ public class MatchingService {
         return matches.subList(0, Math.min(5, matches.size()));
     }
 
-    // ── Java fallback: Euclidean distance on Big Five traits ─────────────────
+    // ── Java fallback: canonical scorer (Python formula ported) ─────────────
 
     /**
      * Pure-Java fallback when the Python engine is unreachable.
-     * Uses normalised Euclidean distance across all five traits.
+     * Uses the canonical weighted-Manhattan scorer (see computeCanonicalScore),
+     * NOT the old unweighted Euclidean distance — the fallback must score a
+     * pair identically to the engine.
      */
     private List<MatchResponseDTO> calculateMatchesJava(User currentUser, List<User> candidates) {
         double[] currentTraits = getTraitsArray(currentUser);
 
-        List<Map.Entry<User, Double>> scored = candidates.stream()
-                .map(c -> {
-                    double[] ct = getTraitsArray(c);
-                    double distance = euclideanDistance(currentTraits, ct);
-                    double similarity = (1.0 - distance / 223.6) * 100.0;
-                    return Map.entry(c, similarity);
-                })
-                .sorted((a, b) -> Double.compare(b.getValue(), a.getValue()))
+        List<Map.Entry<User, Integer>> scored = candidates.stream()
+                .map(c -> Map.entry(c, computeCanonicalScore(currentTraits, getTraitsArray(c))))
+                .sorted((a, b) -> Integer.compare(b.getValue(), a.getValue()))
                 .collect(Collectors.toList());
 
         int limit = Math.min(5, scored.size());
         List<MatchResponseDTO> matches = new ArrayList<>();
         for (int i = 0; i < limit; i++) {
             User u = scored.get(i).getKey();
-            int pct = (int) Math.round(Math.max(0, Math.min(100, scored.get(i).getValue())));
+            int pct = scored.get(i).getValue();
             double[] candidateTraits = getTraitsArray(u);
 
             MatchResponseDTO dto = new MatchResponseDTO(
@@ -186,6 +298,7 @@ public class MatchingService {
                     pct
             );
             dto.setId(u.getId());
+            dto.setMatchLabel(scoreToLabel(pct));
             dto.setSharedStrengths(computeSharedStrengths(currentTraits, candidateTraits));
             dto.setComplementaryTraits(computeComplementaryTraits(currentTraits, candidateTraits));
             dto.setTraitBreakdowns(computeTraitBreakdowns(currentTraits, candidateTraits));
@@ -208,32 +321,23 @@ public class MatchingService {
 
     private double nz(Double v) { return v != null ? v : 0.0; }
 
-    private double euclideanDistance(double[] a, double[] b) {
-        double sum = 0;
-        for (int i = 0; i < a.length; i++) {
-            double d = a[i] - b[i];
-            sum += d * d;
-        }
-        return Math.sqrt(sum);
-    }
-
     // ── Shared strengths / complements / breakdowns (Java fallback) ──────────
 
     private List<String> computeSharedStrengths(double[] a, double[] b) {
         List<String> out = new ArrayList<>();
         for (int i = 0; i < TRAIT_NAMES.length; i++) {
-            if (a[i] >= 60 && b[i] >= 60) out.add(capitalize(TRAIT_NAMES[i]));
+            if (a[i] >= 60 && b[i] >= 60) out.add(TRAIT_VIBE_NAMES[i]);
         }
-        if (out.size() >= 4) out.add("Exceptional Personality Alignment");
-        else if (out.size() >= 2) out.add("Strong Personality Overlap");
+        if (out.size() >= 4) out.add("Exceptional alignment");
+        else if (out.size() >= 2) out.add("Strong overlap");
         return out;
     }
 
     private List<String> computeComplementaryTraits(double[] a, double[] b) {
         List<String> out = new ArrayList<>();
         for (int i = 0; i < TRAIT_NAMES.length; i++) {
-            if (a[i] >= 65 && b[i] >= 30 && b[i] < 65) out.add(capitalize(TRAIT_NAMES[i]) + " balance");
-            else if (b[i] >= 65 && a[i] >= 30 && a[i] < 65) out.add(capitalize(TRAIT_NAMES[i]) + " complement");
+            if (a[i] >= 65 && b[i] >= 30 && b[i] < 65) out.add(TRAIT_VIBE_NAMES[i] + " balance");
+            else if (b[i] >= 65 && a[i] >= 30 && a[i] < 65) out.add(TRAIT_VIBE_NAMES[i] + " complement");
         }
         return out;
     }
@@ -242,7 +346,7 @@ public class MatchingService {
         List<Map<String, Object>> out = new ArrayList<>();
         for (int i = 0; i < TRAIT_NAMES.length; i++) {
             Map<String, Object> e = new LinkedHashMap<>();
-            e.put("trait", capitalize(TRAIT_NAMES[i]));
+            e.put("trait", TRAIT_VIBE_NAMES[i]);
             e.put("userScore", (int) Math.round(a[i]));
             e.put("matchScore", (int) Math.round(b[i]));
             int diff = (int) Math.abs(a[i] - b[i]);
@@ -257,8 +361,11 @@ public class MatchingService {
     /**
      * Enhanced matching for the Discover page.
      * <p>
-     * Scoring: Euclidean base + city boost (+10) + hobby overlap (+5 each, max +15),
-     * capped at 100.
+     * Scoring: canonical personality score (same formula as the Python
+     * engine and the Matches fallback) + city boost (+10) + hobby overlap
+     * (+5 each, max +15), capped at 100. Label uses the one canonical
+     * scale (scoreToLabel) — the old Discover-only label set
+     * ("Top match" ≥85, "Strong fit" ≥70, ...) is gone.
      *
      * @return sorted list limited to {@code limit} entries, ready for JSON serialisation.
      */
@@ -286,7 +393,7 @@ public class MatchingService {
             if (candidate.getOpenness() == null) continue;
 
             double[] candidateTraits = getTraitsArray(candidate);
-            double baseScore = (1.0 - euclideanDistance(currentTraits, candidateTraits) / 223.6) * 100.0;
+            double baseScore = computeCanonicalScore(currentTraits, candidateTraits);
 
             double cityBoost = 0;
             if (boostCity != null && boostCity.equals(locationService.normalizeCity(candidate.getCity()))) {
@@ -311,7 +418,7 @@ public class MatchingService {
             entry.put("age", candidate.getAge());
             entry.put("personalityTagline", candidate.getPersonalityTagline());
             entry.put("photosJson", n(candidate.getPhotosJson(), "[]"));
-            entry.put("matchLabel", scoreToDiscoverLabel(score));
+            entry.put("matchLabel", scoreToLabel(score));
             entry.put("matchScore", score);
             entry.put("sharedStrengths", computeSharedStrengths(currentTraits, candidateTraits));
             entry.put("complementaryTraits", computeComplementaryTraits(currentTraits, candidateTraits));
@@ -341,12 +448,8 @@ public class MatchingService {
                 .collect(Collectors.toList());
     }
 
-    private String scoreToDiscoverLabel(int score) {
-        if (score >= 85) return "Top match";
-        if (score >= 70) return "Strong fit";
-        if (score >= 55) return "Great vibe";
-        if (score >= 40) return "Similar energy";
-        return "Complementary dynamic";
+    private String n(String value, String fallback) {
+        return value != null ? value : fallback;
     }
 
     public String getArchetypeEmoji(String archetype) {
@@ -362,15 +465,6 @@ public class MatchingService {
             case "The Catalyst"  -> "⚡";
             default              -> "🧭";
         };
-    }
-
-    private String capitalize(String s) {
-        if (s == null || s.isEmpty()) return s;
-        return Character.toUpperCase(s.charAt(0)) + s.substring(1);
-    }
-
-    private String n(String value, String fallback) {
-        return value != null ? value : fallback;
     }
 
     private UserTraitsDTO convertToTraitsDTO(User user) {

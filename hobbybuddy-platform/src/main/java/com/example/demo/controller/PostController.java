@@ -2,6 +2,7 @@ package com.example.demo.controller;
 
 import com.example.demo.dto.CommentDTO;
 import com.example.demo.dto.CommentRequest;
+import com.example.demo.dto.CreatePostRequest;
 import com.example.demo.dto.LikeResponseDTO;
 import com.example.demo.dto.PostFeedDTO;
 import com.example.demo.dto.PostFeedPageDTO;
@@ -19,6 +20,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
+import jakarta.validation.Valid;
 
 import java.util.List;
 import java.util.Map;
@@ -82,19 +84,27 @@ public class PostController {
      * Create a post. Returns a feed DTO (not the raw entity) so the new
      * post can be prepended to the feed without a full reload and without
      * corrupting pagination state.
+     * <p>
+     * P1 item 4: binds a {@link CreatePostRequest} DTO, not the {@code Post}
+     * entity — id, author, createdAt, likesCount and commentsCount are
+     * always set server-side and can no longer be forged by the client.
      */
     @PostMapping
-    public ResponseEntity<?> createPost(@RequestBody Post post, Authentication authentication) {
+    public ResponseEntity<?> createPost(@Valid @RequestBody CreatePostRequest req, Authentication authentication) {
         User user = getAuthenticatedUser(authentication);
         if (user == null) {
             return unauthorized();
         }
 
-        if (post.getContent() == null || post.getContent().trim().isEmpty()) {
+        String content = req.content() != null ? req.content().trim() : "";
+        if (content.isEmpty()) {
             return ResponseEntity.badRequest().body(Map.of("error", "Content cannot be empty"));
         }
 
-        post.setId(null);
+        Post post = new Post();
+        post.setContent(content);
+        post.setImageUrl(req.imageUrl());
+        post.setHobbyCategory(req.hobbyCategory());
         post.setAuthor(user);
         Post savedPost = postRepository.save(post);
         return ResponseEntity.status(HttpStatus.CREATED).body(toFeedDto(savedPost, user));
@@ -133,8 +143,15 @@ public class PostController {
         return ResponseEntity.ok(new LikeResponseDTO(likes, liked));
     }
 
-    /** List a post's comments, oldest-first. */
+    /**
+     * List a post's comments, oldest-first.
+     * P1 item 1: {@code Comment.author}/{@code .post} are LAZY and
+     * open-in-view is false in prod — the repository query JOIN FETCHes
+     * both, and the method is @Transactional, so building the DTOs can no
+     * longer throw LazyInitializationException (HTTP 500).
+     */
     @GetMapping("/{postId}/comments")
+    @Transactional(readOnly = true)
     public ResponseEntity<?> getComments(@PathVariable Long postId, Authentication authentication) {
         if (getAuthenticatedUser(authentication) == null) {
             return unauthorized();

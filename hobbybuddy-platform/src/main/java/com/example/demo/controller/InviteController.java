@@ -49,13 +49,15 @@ public class InviteController {
         User inviter = userRepository.findByEmail(auth.getName())
                 .orElseThrow(() -> new IllegalStateException("Authenticated user not found"));
 
-        // Generate a random UUID as the raw token
+        // Generate a random UUID as the raw token.
         String rawToken = UUID.randomUUID().toString();
 
-        // For simplicity, store the raw token directly (not hashed) since it's single-use
-        // and expires. In production, consider hashing.
+        // Only the SHA-256 hash is stored (P1 item 5) — the raw value is
+        // returned once in the link and never persisted, exactly like
+        // password-reset tokens. Previously the raw token was stored
+        // verbatim; anyone reading the table could redeem any invite.
         InviteToken invite = new InviteToken();
-        invite.setTokenHash(rawToken);
+        invite.setTokenHash(com.example.demo.service.PasswordResetService.sha256Hex(rawToken));
         invite.setInviter(inviter);
         invite.setExpiry(LocalDateTime.now().plusDays(7));
         invite.setUsed(false);

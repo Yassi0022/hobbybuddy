@@ -19,6 +19,10 @@ export default function Quiz() {
   const [progress, setProgress] = useState(0);
   const [consentChecked, setConsentChecked] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  // Trait shown on the unlock interstitial, captured at the moment the
+  // block completes — the interstitial used to read the stale pre-advance
+  // currentIdx, so it depended on state that had already moved on.
+  const [unlockedTrait, setUnlockedTrait] = useState(0);
 
   useEffect(() => {
     if (!token) { navigate('/login'); return; }
@@ -66,6 +70,9 @@ export default function Quiz() {
     if (nextIdx >= TOTAL) {
       calculateTraits(newAnswers);
     } else if (nextIdx % 4 === 0 && nextIdx < TOTAL) {
+      // The block ending at nextIdx - 1 just completed; capture its trait
+      // now instead of letting the interstitial read the stale currentIdx.
+      setUnlockedTrait(Math.floor((nextIdx - 1) / 4));
       setScreen('unlock');
       setTimeout(() => {
         setCurrentIdx(nextIdx);
@@ -130,6 +137,15 @@ export default function Quiz() {
 
   const archetype = traits ? getArchetype(traits) : null;
 
+  // Step indicator progress, derived from the current screen instead of
+  // hardcoded per screen (the old code lit i <= 1 everywhere, so steps
+  // 3–4 — hobbies and reveal — never lit up).
+  const activeStep =
+    screen === 'consent' ? 0
+    : screen === 'quiz' || screen === 'unlock' ? 1
+    : screen === 'hobbies' ? 2
+    : 3;
+
   // --- CONSENT + SPLASH (combined into one smooth flow) ---
   if (screen === 'consent') {
     return (
@@ -143,8 +159,8 @@ export default function Quiz() {
             {['Start quiz', 'Answer 20 Qs', 'Pick hobbies', 'See your vibe'].map((label, i) => (
               <div key={i} className={styles.progressStepItem}>
                 <div className={styles.progressStepCircle} style={{
-                  background: i === 0 ? 'var(--color-primary)' : 'var(--color-border)',
-                  color: i === 0 ? 'white' : 'var(--color-text-muted)',
+                  background: i <= activeStep ? 'var(--color-primary)' : 'var(--color-border)',
+                  color: i <= activeStep ? 'white' : 'var(--color-text-muted)',
                 }}>
                   {i + 1}
                 </div>
@@ -168,12 +184,10 @@ export default function Quiz() {
                 type="checkbox"
                 className={styles.consentCheckbox}
                 checked={consentChecked}
-                onChange={(e) => {
-                  setConsentChecked(e.target.checked);
-                  if (e.target.checked) {
-                    setTimeout(() => setScreen('quiz'), 400);
-                  }
-                }}
+                // Ticking consent must NOT auto-advance: the consent gate
+                // is deliberate (GDPR), and the 400ms auto-advance made
+                // the Start button redundant. The user presses Start.
+                onChange={(e) => setConsentChecked(e.target.checked)}
               />
               <span className={styles.consentText}>I consent to the processing of my answers for matching purposes. Your data is never sold. <Link to="/privacy" className={styles.consentLink}>Read our Privacy Policy</Link>.</span>
             </label>
@@ -200,7 +214,6 @@ export default function Quiz() {
 
   // --- UNLOCK ---
   if (screen === 'unlock') {
-    const unlockedTrait = Math.floor(currentIdx / 4);
     return (
       <>
         <div className="bg-mesh"><div className="orb orb-1"></div><div className="orb orb-2"></div><div className="orb orb-3"></div></div>
@@ -238,12 +251,12 @@ export default function Quiz() {
               {['Start quiz', 'Answer 20 Qs', 'Pick hobbies', 'See your vibe'].map((label, i) => (
                 <div key={i} className={styles.progressStepItem}>
                   <div className={styles.progressStepCircleSm} style={{
-                    background: i <= 1 ? 'var(--color-primary)' : 'var(--color-border)',
-                    color: i <= 1 ? 'white' : 'var(--color-text-muted)',
+                    background: i <= activeStep ? 'var(--color-primary)' : 'var(--color-border)',
+                    color: i <= activeStep ? 'white' : 'var(--color-text-muted)',
                   }}>
-                    {i < 1 ? '✓' : i + 1}
+                    {i < activeStep ? '✓' : i + 1}
                   </div>
-                  {i < 3 && <div className={styles.progressStepLineSm} style={{ background: i < 1 ? 'var(--color-primary)' : 'var(--color-border)' }} />}
+                  {i < 3 && <div className={styles.progressStepLineSm} style={{ background: i < activeStep ? 'var(--color-primary)' : 'var(--color-border)' }} />}
                 </div>
               ))}
             </div>
@@ -292,6 +305,21 @@ export default function Quiz() {
         <nav className="navbar navbar-solid"><div className="nav-container"><a href="/" className="logo"><i className="fas fa-users"></i><span>HobbyBuddy</span></a></div></nav>
         <div className={styles.gamifiedScreenBlock}>
           <div className={styles.hobbiesContainer}>
+            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 8 }}>
+              <div className={styles.progressStepsCompact}>
+                {['Start quiz', 'Answer 20 Qs', 'Pick hobbies', 'See your vibe'].map((label, i) => (
+                  <div key={i} className={styles.progressStepItem}>
+                    <div className={styles.progressStepCircleSm} style={{
+                      background: i <= activeStep ? 'var(--color-primary)' : 'var(--color-border)',
+                      color: i <= activeStep ? 'white' : 'var(--color-text-muted)',
+                    }}>
+                      {i < activeStep ? '✓' : i + 1}
+                    </div>
+                    {i < 3 && <div className={styles.progressStepLineSm} style={{ background: i < activeStep ? 'var(--color-primary)' : 'var(--color-border)' }} />}
+                  </div>
+                ))}
+              </div>
+            </div>
             <h1 className={styles.hobbiesTitle}>What are your hobbies?</h1>
             <p className={styles.hobbiesSubtitle} style={{ color: 'var(--color-text-light)' }}>Pick 3–5 things you love doing.</p>
 
@@ -354,6 +382,21 @@ export default function Quiz() {
         <nav className="navbar navbar-solid"><div className="nav-container"><a href="/" className="logo"><i className="fas fa-users"></i><span>HobbyBuddy</span></a></div></nav>
         <div className={styles.gamifiedScreenBlock}>
           <div className={styles.revealContainer}>
+            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 8 }}>
+              <div className={styles.progressStepsCompact}>
+                {['Start quiz', 'Answer 20 Qs', 'Pick hobbies', 'See your vibe'].map((label, i) => (
+                  <div key={i} className={styles.progressStepItem}>
+                    <div className={styles.progressStepCircleSm} style={{
+                      background: i <= activeStep ? 'var(--color-primary)' : 'var(--color-border)',
+                      color: i <= activeStep ? 'white' : 'var(--color-text-muted)',
+                    }}>
+                      {i < activeStep ? '✓' : i + 1}
+                    </div>
+                    {i < 3 && <div className={styles.progressStepLineSm} style={{ background: i < activeStep ? 'var(--color-primary)' : 'var(--color-border)' }} />}
+                  </div>
+                ))}
+              </div>
+            </div>
             <h1 className={`gradient-text ${styles.revealTitle}`}>Your vibe is ready!</h1>
             <p className={styles.revealSubtitle} style={{ color: 'var(--color-text-light)' }}>Based on your answers, here's who you are.</p>
 

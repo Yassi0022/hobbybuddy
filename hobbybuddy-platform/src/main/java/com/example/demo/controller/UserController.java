@@ -141,10 +141,13 @@ public class UserController {
     public ResponseEntity<?> createUser(@RequestBody User user, HttpServletResponse response) {
         logger.info("Registration attempt: {}", user.getEmail());
         try {
-            // Resolve invite token before saving (token -> inviter mapping)
+            // Resolve invite token before saving (token -> inviter mapping).
+            // P1 item 5: invite tokens are stored as SHA-256 hashes, so the
+            // raw token from the registration form must be hashed for lookup.
             User resolvedInviter = null;
             if (user.getInviteToken() != null && !user.getInviteToken().isBlank()) {
-                InviteToken invite = inviteTokenRepository.findByTokenHash(user.getInviteToken()).orElse(null);
+                InviteToken invite = inviteTokenRepository
+                        .findByTokenHash(passwordResetService.sha256Hex(user.getInviteToken())).orElse(null);
                 if (invite != null && !invite.isUsed() && invite.getExpiry().isAfter(LocalDateTime.now())) {
                     resolvedInviter = invite.getInviter();
                     user.setReferredBy(resolvedInviter.getId());
@@ -161,7 +164,8 @@ public class UserController {
                     userRepository.save(referrer);
                 });
                 if (user.getInviteToken() != null) {
-                    inviteTokenRepository.findByTokenHash(user.getInviteToken()).ifPresent(inv -> {
+                    inviteTokenRepository
+                            .findByTokenHash(passwordResetService.sha256Hex(user.getInviteToken())).ifPresent(inv -> {
                         inv.setUsed(true);
                         inviteTokenRepository.save(inv);
                     });
@@ -230,8 +234,7 @@ public class UserController {
         } catch (Exception e) {
             logger.error("Registration failure for {}: {}", user.getEmail(), e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of(
-                "error", "Server connectivity error. Please try again in a few moments.",
-                "details", e.getMessage()
+                "error", "Server connectivity error. Please try again in a few moments."
             ));
         }
     }
@@ -318,7 +321,7 @@ public class UserController {
     /**
      * Request a password reset link by email.
      * Always returns a neutral 200 response to prevent email enumeration.
-     * Rate-limited by RateLimitFilter (3 req / 15 min per IP + per email).
+     * Rate-limited by RateLimitFilter (10 req / 15 min per IP + per email).
      */
     @PostMapping("/forgot-password")
     public ResponseEntity<?> forgotPassword(@RequestBody Map<String, String> body) {
@@ -379,8 +382,12 @@ public class UserController {
     /**
      * Verify email using the token sent via email.
      * Tokens are SHA-256-hashed; we look up by hash.
+     * P1 item 1: @Transactional — {@code PasswordResetToken.user} is LAZY
+     * and open-in-view is false in prod, so {@code matchedToken.getUser()}
+     * used to throw LazyInitializationException (HTTP 500).
      */
     @GetMapping("/verify")
+    @Transactional
     public ResponseEntity<?> verifyEmail(@RequestParam("token") String rawToken) {
         String sha256Hash = passwordResetService.sha256Hex(rawToken);
         PasswordResetToken matchedToken = passwordResetTokenRepository.findByTokenHashSha256(sha256Hash).orElse(null);
@@ -537,21 +544,83 @@ public class UserController {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "You can only update your own profile"));
         }
         User user = currentUser;
-        if (payload.containsKey("name")) user.setName((String) payload.get("name"));
-        if (payload.containsKey("prompt1")) user.setPrompt1((String) payload.get("prompt1"));
-        if (payload.containsKey("prompt2")) user.setPrompt2((String) payload.get("prompt2"));
-        if (payload.containsKey("prompt3")) user.setPrompt3((String) payload.get("prompt3"));
+        // P1 item 2: typed coercion — the old unchecked (String)/(Integer)
+        // casts 500'd (ClassCastException) on e.g. age sent as "28".
+        // A wrong-typed value is now a 400, never a 500.
+        if (payload.containsKey("name")) user.setName(requireString(payload, "name"));
+        if (payload.containsKey("prompt1")) user.setPrompt1(requireString(payload, "prompt1"));
+        if (payload.containsKey("prompt2")) user.setPrompt2(requireString(payload, "prompt2"));
+        if (payload.containsKey("prompt3")) user.setPrompt3(requireString(payload, "prompt3"));
         // Normalize the city at write time ("Roma" -> "Rome") so stored
         // cities match the normalized form every query and boost compares
         // against. Legacy rows with raw names are still handled by
         // normalizing on comparison (see MatchingService / DiscoverController).
-        if (payload.containsKey("city")) user.setCity(locationService.normalizeCity((String) payload.get("city")));
-        if (payload.containsKey("age")) user.setAge((Integer) payload.get("age"));
-        if (payload.containsKey("personalityTagline")) user.setPersonalityTagline((String) payload.get("personalityTagline"));
-        if (payload.containsKey("hobbies")) user.setHobbies((String) payload.get("hobbies"));
-        if (payload.containsKey("photosJson")) user.setPhotosJson((String) payload.get("photosJson"));
+        if (payload.containsKey("city")) user.setCity(locationService.normalizeCity(requireString(payload, "city")));
+        if (payload.containsKey("age")) user.setAge(requireAge(payload.get("age")));
+        if (payload.containsKey("personalityTagline")) user.setPersonalityTagline(requireString(payload, "personalityTagline"));
+        if (payload.containsKey("hobbies")) user.setHobbies(requireString(payload, "hobbies"));
+        if (payload.containsKey("photosJson")) user.setPhotosJson(requireString(payload, "photosJson"));
         userRepository.save(user);
         return ResponseEntity.ok(Map.of("message", "Profile updated successfully"));
+    }
+
+    /**
+     * P1 item 2 — typed coercion helpers for {@code Map<String, Object>}
+     * request bodies. Jackson deserialises JSON numbers as Integer/Double
+     * and JSON strings as String; a client sending the other shape used to
+     * crash the controller with a ClassCastException (HTTP 500).
+     * Wrong types / out-of-range values throw IllegalArgumentException,
+     * which {@link GlobalExceptionHandler} maps to a clean 400.
+     */
+    private static String requireString(Map<String, Object> payload, String field) {
+        Object v = payload.get(field);
+        if (v == null) return null;
+        if (v instanceof String s) return s;
+        throw new IllegalArgumentException("Field '" + field + "' must be a string");
+    }
+
+    private static Integer requireAge(Object v) {
+        if (v == null) return null;
+        int age;
+        if (v instanceof Number n) {
+            age = n.intValue();
+        } else if (v instanceof String s) {
+            try {
+                age = Integer.parseInt(s.trim());
+            } catch (NumberFormatException e) {
+                throw new IllegalArgumentException("Field 'age' must be an integer");
+            }
+        } else {
+            throw new IllegalArgumentException("Field 'age' must be an integer");
+        }
+        if (age < 13 || age > 120) {
+            throw new IllegalArgumentException("Field 'age' must be between 13 and 120");
+        }
+        return age;
+    }
+
+    /** Required Big Five trait: present, numeric, in 0–100. */
+    private static double requireTrait(Map<String, Object> payload, String field) {
+        Object v = payload.get(field);
+        if (v == null) {
+            throw new IllegalArgumentException("Field '" + field + "' is required");
+        }
+        double d;
+        if (v instanceof Number n) {
+            d = n.doubleValue();
+        } else if (v instanceof String s) {
+            try {
+                d = Double.parseDouble(s.trim());
+            } catch (NumberFormatException e) {
+                throw new IllegalArgumentException("Field '" + field + "' must be a number");
+            }
+        } else {
+            throw new IllegalArgumentException("Field '" + field + "' must be a number");
+        }
+        if (Double.isNaN(d) || d < 0 || d > 100) {
+            throw new IllegalArgumentException("Field '" + field + "' must be between 0 and 100");
+        }
+        return d;
     }
 
     @PostMapping("/{id}/quiz-submit")
@@ -567,15 +636,18 @@ public class UserController {
             logger.warn("[AUTHZ] User {} attempted to submit quiz for user {}", currentUser.getId(), id);
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "You can only submit the quiz for your own account"));
         }
-        if (!payload.containsKey("gdprConsent") || !(Boolean) payload.get("gdprConsent")) {
+        if (!payload.containsKey("gdprConsent") || !Boolean.TRUE.equals(payload.get("gdprConsent"))) {
             return ResponseEntity.status(400).body(Map.of("error", "GDPR consent required"));
         }
         User user = currentUser;
-        Double o = Double.valueOf(payload.get("openness").toString());
-        Double c = Double.valueOf(payload.get("conscientiousness").toString());
-        Double e = Double.valueOf(payload.get("extraversion").toString());
-        Double a = Double.valueOf(payload.get("agreeableness").toString());
-        Double n = Double.valueOf(payload.get("neuroticism").toString());
+        // P1 item 2: the old Double.valueOf(payload.get(...).toString())
+        // NPE'd (500) on a missing trait key. Missing / non-numeric /
+        // out-of-range traits are now a 400 via requireTrait.
+        Double o = requireTrait(payload, "openness");
+        Double c = requireTrait(payload, "conscientiousness");
+        Double e = requireTrait(payload, "extraversion");
+        Double a = requireTrait(payload, "agreeableness");
+        Double n = requireTrait(payload, "neuroticism");
         user.setOpenness(o);
         user.setConscientiousness(c);
         user.setExtraversion(e);
@@ -583,7 +655,7 @@ public class UserController {
         user.setNeuroticism(n);
         String archetype = archetypeService.calculateArchetype(o, c, e, a, n);
         user.setArchetype(archetype);
-        if (payload.containsKey("hobbies")) user.setHobbies((String) payload.get("hobbies"));
+        if (payload.containsKey("hobbies")) user.setHobbies(requireString(payload, "hobbies"));
         userRepository.save(user);
         System.out.println("[QUIZ] Archetype persisted for user " + id + ": " + user.getArchetype());
         return ResponseEntity.ok(Map.of("message", "Quiz results saved", "archetype", user.getArchetype()));

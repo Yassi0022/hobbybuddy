@@ -9,6 +9,7 @@ import CreateEventModal from '../components/events/CreateEventModal';
 import EmptyState from '../components/ui/EmptyState';
 import Navbar from '../components/ui/Navbar';
 import { showToast } from '../utils/toast';
+import { API_BASE_URL } from '../utils/constants';
 
 /**
  * Events page — full event browsing and creation surface.
@@ -52,10 +53,18 @@ export default function EventsPage() {
 
   const handleJoinEvent = useCallback(async (eventId) => {
     try {
-      const res = await authFetch(`/api/events/${eventId}/join`, { method: 'POST' });
-      if (res.ok) {
+      // Absolute URL: the old relative "/api/events/…/join" only worked in
+      // dev via the Vite proxy, and authFetch prepends no base. In
+      // production a relative URL can also return the SPA HTML with HTTP
+      // 200, so a successful response must actually be JSON from the API
+      // before we claim the join worked.
+      const res = await authFetch(`${API_BASE_URL}/api/events/${eventId}/join`, { method: 'POST' });
+      const contentType = res.headers?.get?.('content-type') || '';
+      if (res.ok && contentType.includes('application/json')) {
         showToast('Joined event!', 'success');
         refetch();
+      } else if (res.ok) {
+        showToast('Could not join the event — unexpected response from the server', 'error');
       } else {
         // Honest failure: never toast success when the server rejected it.
         const err = await res.json().catch(() => ({}));

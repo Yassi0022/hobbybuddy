@@ -1,5 +1,6 @@
 package com.example.demo.controller;
 
+import com.example.demo.dto.SendMessageRequest;
 import com.example.demo.model.Message;
 import com.example.demo.model.User;
 import com.example.demo.repository.MessageRepository;
@@ -15,6 +16,7 @@ import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import jakarta.validation.Valid;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -79,48 +81,50 @@ public class MessageController {
 
     /**
      * Send a message via REST.
-     * senderId is derived from the authenticated principal — never trusted from client input.
+     * Sender is derived from the authenticated principal — never trusted from client input.
+     * <p>
+     * P1 item 4: binds a {@link SendMessageRequest} DTO, not the
+     * {@code Message} entity. id, senderId, timestamp, messageType, readAt
+     * and all attachment fields are set server-side; a client can no
+     * longer forge an IMAGE/FILE type, an arbitrary timestamp, attachment
+     * metadata, or an id that JPA would merge over an existing row.
      */
     @PostMapping
-    public ResponseEntity<?> sendMessage(@RequestBody Message message, Authentication authentication) {
+    public ResponseEntity<?> sendMessage(@Valid @RequestBody SendMessageRequest req, Authentication authentication) {
         User currentUser = getAuthenticatedUser(authentication);
         if (currentUser == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("error", "Authentication required"));
         }
 
-        // Derive sender from authentication — ignore any client-provided senderId
-        message.setSenderId(currentUser.getId());
-
-        if (message.getReceiverId() == null) {
+        if (req.receiverId() == null) {
             return ResponseEntity.badRequest().body(Map.of("error", "Receiver ID is required"));
         }
 
         // Prevent sending to self
-        if (message.getSenderId().equals(message.getReceiverId())) {
+        if (currentUser.getId().equals(req.receiverId())) {
             return ResponseEntity.badRequest().body(Map.of("error", "Cannot send message to yourself"));
         }
 
         // Verify receiver exists
-        if (message.getReceiverId() != null && !userRepository.existsById(message.getReceiverId())) {
+        if (!userRepository.existsById(req.receiverId())) {
             return ResponseEntity.badRequest().body(Map.of("error", "Receiver not found"));
         }
 
         // Require a CONFIRMED match before allowing a message
-        User receiver = userRepository.findById(message.getReceiverId()).orElse(null);
+        User receiver = userRepository.findById(req.receiverId()).orElse(null);
         if (receiver == null || !matchRequestRepository.existsConfirmedMatchBetween(currentUser, receiver)) {
-            logger.warn("[Messages] User {} attempted to message non-match {}", currentUser.getId(), message.getReceiverId());
+            logger.warn("[Messages] User {} attempted to message non-match {}", currentUser.getId(), req.receiverId());
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(Map.of("error", "You can only message people you're matched with"));
         }
 
-        if (message.getTimestamp() == null) {
-            message.setTimestamp(java.time.LocalDateTime.now());
-        }
-        // New messages are always TEXT and unread, whatever the client sent.
-        if (message.getMessageType() == null || message.getMessageType().isBlank()) {
-            message.setMessageType("TEXT");
-        }
+        Message message = new Message();
+        message.setSenderId(currentUser.getId());
+        message.setReceiverId(req.receiverId());
+        message.setContent(req.content().trim());
+        message.setTimestamp(java.time.LocalDateTime.now());
+        message.setMessageType("TEXT");
         message.setReadAt(null);
 
         Message savedMessage = messageRepository.save(message);
@@ -238,9 +242,14 @@ public class MessageController {
      * the JWT token on STOMP CONNECT. See WebSocketSecurityConfig.
      * For now, this endpoint derives the sender from the message principal
      * set by Spring Security's built-in WebSocket authentication.
+     * <p>
+     * P1 item 4: the incoming STOMP payload is copied into a fresh
+     * server-built {@code Message} — only receiverId and content are
+     * taken from the client. A client can no longer forge id, senderId,
+     * timestamp, messageType or attachment fields over the socket either.
      */
     @MessageMapping("/chat.send")
-    public void handleWebSocketMessage(Message message, Authentication authentication) {
+    public void handleWebSocketMessage(Message incoming, Authentication authentication) {
         if (authentication == null || !authentication.isAuthenticated()) {
             logger.warn("[Messages] Unauthenticated WebSocket message attempt — ignored");
             return;
@@ -252,28 +261,31 @@ public class MessageController {
             return;
         }
 
-        // Derive sender from authentication — ignore client-provided senderId
-        message.setSenderId(currentUser.getId());
-
-        if (message.getReceiverId() == null || message.getSenderId().equals(message.getReceiverId())) {
+        if (incoming == null || incoming.getReceiverId() == null
+                || currentUser.getId().equals(incoming.getReceiverId())) {
             logger.warn("[Messages] Invalid WebSocket message from user {} — ignored", currentUser.getId());
             return;
         }
 
         // Require a CONFIRMED match before persisting or broadcasting
-        User receiver = userRepository.findById(message.getReceiverId()).orElse(null);
+        User receiver = userRepository.findById(incoming.getReceiverId()).orElse(null);
         if (receiver == null || !matchRequestRepository.existsConfirmedMatchBetween(currentUser, receiver)) {
             logger.warn("[Messages] Blocked WebSocket message from {} to {} — no confirmed match",
-                    currentUser.getId(), message.getReceiverId());
+                    currentUser.getId(), incoming.getReceiverId());
             return;
         }
 
-        if (message.getTimestamp() == null) {
-            message.setTimestamp(java.time.LocalDateTime.now());
+        if (incoming.getContent() == null || incoming.getContent().trim().isEmpty()) {
+            logger.warn("[Messages] Empty WebSocket message from user {} — ignored", currentUser.getId());
+            return;
         }
-        if (message.getMessageType() == null || message.getMessageType().isBlank()) {
-            message.setMessageType("TEXT");
-        }
+
+        Message message = new Message();
+        message.setSenderId(currentUser.getId());
+        message.setReceiverId(incoming.getReceiverId());
+        message.setContent(incoming.getContent().trim());
+        message.setTimestamp(java.time.LocalDateTime.now());
+        message.setMessageType("TEXT");
         message.setReadAt(null);
 
         Message savedMessage = messageRepository.save(message);

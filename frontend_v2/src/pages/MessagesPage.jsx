@@ -10,6 +10,9 @@ import SockJS from 'sockjs-client';
 
 const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024; // 5 MB, same limit as the backend
 const ALLOWED_ATTACHMENT_TYPES = ['image/', 'application/pdf'];
+// Give up on the first WS connect after 10s without onConnect — without a
+// timeout a dead socket left "Connecting…" on screen forever.
+const WS_CONNECT_TIMEOUT_MS = 10000;
 
 function isAllowedAttachment(file) {
   if (!file || !file.type) return false;
@@ -53,6 +56,13 @@ export default function MessagesPage() {
   const [unauthorized, setUnauthorized] = useState(false);
   const [buddyId, setBuddyId] = useState(null);
   const [wsConnected, setWsConnected] = useState(false);
+  // WebSocket status: 'idle' | 'connecting' | 'connected' | 'failed'.
+  // wsConnected used to start false and only flip true in onConnect, with
+  // no timeout, failure or retry state — a dead socket left "Connecting…"
+  // on screen forever. A connect that doesn't complete within
+  // WS_CONNECT_TIMEOUT_MS is treated as failed and offers a retry.
+  const [wsStatus, setWsStatus] = useState('idle');
+  const wsTimeoutRef = useRef(null);
 
   // Inbox state
   const [conversations, setConversations] = useState([]);
@@ -110,6 +120,13 @@ export default function MessagesPage() {
   }, [authFetch]);
 
   // ── Load inbox ──
+  // The inbox is the union of (a) conversations from
+  // GET /api/messages/conversations and (b) confirmed matches with no
+  // messages yet. The conversations endpoint only returns people you have
+  // already messaged, so a confirmed match with zero messages could never
+  // appear. The backend may also include such matches in a `matches`
+  // field on the conversations response; otherwise they are merged
+  // client-side from the confirmed /api/match-requests list.
   const loadConversations = useCallback(async () => {
     setConvLoading(true);
     setConvError(null);
@@ -119,15 +136,51 @@ export default function MessagesPage() {
       ...c,
       unreadCount: c.lastMessage ? Number(c.unreadCount || 0) : 0,
     }));
+    // Merge message-less confirmed matches into the inbox as entries with
+    // no last message ("Start the conversation"); dedupe by partner id and
+    // never overwrite a real conversation's preview/unread count.
+    const mergeMessageLessMatches = (convs, matches) => {
+      const byPartner = new Map(convs.map((c) => [String(c.partnerId), c]));
+      (matches || []).forEach((m) => {
+        const partnerId = m.partnerId ?? m.buddyId;
+        if (partnerId == null || byPartner.has(String(partnerId))) return;
+        const entry = {
+          partnerId,
+          partnerName: m.partnerName ?? m.buddyName ?? 'Buddy',
+          partnerArchetype: m.partnerArchetype ?? m.buddyArchetype ?? null,
+          partnerCity: m.partnerCity ?? m.buddyCity ?? null,
+          lastMessage: null,
+          lastMessageAt: null,
+          unreadCount: 0,
+        };
+        byPartner.set(String(partnerId), entry);
+      });
+      return Array.from(byPartner.values());
+    };
     try {
       const res = await authFetch(`${API_BASE_URL}/api/messages/conversations`);
       if (res.ok) {
         const data = await res.json();
-        // No demo fallback: an empty list honestly renders "No conversations
-        // yet". Sample conversations used to be shown here with ids that
-        // collide with real accounts, and opening one showed a fake thread
-        // addressed to "Alex".
-        setConversations(normalize(data || []));
+        let convs = normalize(data?.conversations ?? data ?? []);
+        // Prefer the backend-provided matches list when present…
+        const embeddedMatches = data?.matches;
+        if (Array.isArray(embeddedMatches)) {
+          convs = mergeMessageLessMatches(convs, embeddedMatches);
+        } else {
+          // …otherwise merge confirmed matches client-side. Best-effort:
+          // a failed lookup leaves the inbox as the conversations list.
+          try {
+            const reqRes = await authFetch(`${API_BASE_URL}/api/match-requests`);
+            if (reqRes.ok) {
+              const reqData = await reqRes.json();
+              const confirmed = (reqData.matchRequests || []).filter(
+                (r) => r.status === 'CONFIRMED' || r.status === 'DONE'
+              );
+              convs = mergeMessageLessMatches(convs, confirmed);
+            }
+          } catch { /* inbox without message-less matches is still usable */ }
+        }
+        setConversations(convs);
       } else {
         setConversations([]);
         setConvError('load');
@@ -155,6 +208,18 @@ export default function MessagesPage() {
       ? `${WS_BASE_URL}/ws-chat?token=${encodeURIComponent(token)}`
       : `/ws-chat?token=${encodeURIComponent(token)}`;
 
+    // Give up after WS_CONNECT_TIMEOUT_MS without onConnect: without this
+    // the header showed "Connecting…" forever on a dead/unreachable socket.
+    if (wsTimeoutRef.current) clearTimeout(wsTimeoutRef.current);
+    setWsStatus('connecting');
+    wsTimeoutRef.current = setTimeout(() => {
+      if (!wsClientRef.current?.connected) {
+        setWsStatus('failed');
+        setWsConnected(false);
+        try { wsClientRef.current?.deactivate(); } catch { /* ignore */ }
+      }
+    }, WS_CONNECT_TIMEOUT_MS);
+
     try {
       if (wsClientRef.current) {
         try { wsClientRef.current.deactivate(); } catch { /* ignore */ }
@@ -168,7 +233,9 @@ export default function MessagesPage() {
         heartbeatIncoming: 10000,
         heartbeatOutgoing: 10000,
         onConnect: () => {
+          if (wsTimeoutRef.current) { clearTimeout(wsTimeoutRef.current); wsTimeoutRef.current = null; }
           setWsConnected(true);
+          setWsStatus('connected');
           client.subscribe(`/topic/chat/${wsUserId}`, (frame) => {
             try {
               const msg = JSON.parse(frame.body);
@@ -195,15 +262,31 @@ export default function MessagesPage() {
           });
           wsClientRef.current = client;
         },
-        onDisconnect: () => { setWsConnected(false); },
-        onStompError: (e) => { console.error('[WS] STOMP error:', e); setWsConnected(false); },
-        onWebSocketError: (e) => { console.error('[WS] WebSocket error:', e); setWsConnected(false); },
+        onDisconnect: () => {
+          setWsConnected(false);
+          // The client auto-retries (reconnectDelay), so a drop is
+          // "connecting" again, not a terminal failure.
+          setWsStatus('connecting');
+        },
+        onStompError: (e) => { console.error('[WS] STOMP error:', e); setWsConnected(false); setWsStatus('failed'); },
+        onWebSocketError: (e) => { console.error('[WS] WebSocket error:', e); setWsConnected(false); setWsStatus('failed'); },
       });
       client.activate();
     } catch (e) {
       console.error('[WS] connect failed:', e);
+      if (wsTimeoutRef.current) { clearTimeout(wsTimeoutRef.current); wsTimeoutRef.current = null; }
+      setWsConnected(false);
+      setWsStatus('failed');
     }
   }, [token, markMessageAsRead]);
+
+  const retryWebSocket = useCallback(() => {
+    if (wsClientRef.current) {
+      try { wsClientRef.current.deactivate(); } catch { /* ignore */ }
+      wsClientRef.current = null;
+    }
+    connectWebSocket();
+  }, [connectWebSocket]);
 
   // ── Load conversation via REST, then connect WebSocket ──
   const loadConversation = useCallback(async (id) => {
@@ -265,6 +348,7 @@ export default function MessagesPage() {
     }, 0);
     return () => {
       clearTimeout(timer);
+      if (wsTimeoutRef.current) { clearTimeout(wsTimeoutRef.current); wsTimeoutRef.current = null; }
       if (wsClientRef.current) {
         try { wsClientRef.current.deactivate(); } catch { /* ignore */ }
         wsClientRef.current = null;
@@ -500,15 +584,25 @@ export default function MessagesPage() {
               </h1>
               <span style={{
                 display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.72rem', fontWeight: 600,
-                color: wsConnected ? '#16a34a' : 'var(--color-text-muted)',
+                color: wsConnected ? '#16a34a' : wsStatus === 'failed' ? '#dc2626' : 'var(--color-text-muted)',
               }}>
                 <span style={{
                   width: 7, height: 7, borderRadius: '50%',
-                  background: wsConnected ? '#16a34a' : '#d97706',
+                  background: wsConnected ? '#16a34a' : wsStatus === 'failed' ? '#dc2626' : '#d97706',
                   boxShadow: wsConnected ? '0 0 6px rgba(22,163,74,0.4)' : 'none', flexShrink: 0,
                 }}></span>
-                {wsConnected ? 'Connected' : 'Connecting…'}
+                {wsConnected ? 'Connected' : wsStatus === 'failed' ? 'Live updates unavailable' : 'Connecting…'}
               </span>
+              {wsStatus === 'failed' && !wsConnected && (
+                <button
+                  onClick={retryWebSocket}
+                  className="btn-secondary"
+                  style={{ padding: '4px 10px', fontSize: '0.72rem' }}
+                  title="Reconnect live updates (sending still works over REST)"
+                >
+                  Retry
+                </button>
+              )}
             </div>
 
             {unauthorized ? (

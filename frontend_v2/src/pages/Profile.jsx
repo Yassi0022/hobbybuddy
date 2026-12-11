@@ -13,6 +13,10 @@ export default function Profile() {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  // Honest failure state: a failed fetch shows an error, never a fake
+  // seeded profile (the old code invented "Alex Rossi / Milano / 26").
+  const [loadError, setLoadError] = useState(false);
+  const [ageError, setAgeError] = useState('');
   const [profile, setProfile] = useState({
     name: '',
     city: '',
@@ -28,6 +32,8 @@ export default function Profile() {
   const [photos, setPhotos] = useState(['', '', '']);
 
   const fetchProfile = useCallback(async () => {
+    setLoadError(false);
+    setLoading(true);
     try {
       const userId = localStorage.getItem('userId');
       const res = await authFetch(`${API_BASE_URL}/api/users/${userId}`);
@@ -52,35 +58,12 @@ export default function Profile() {
           setPhotos([p[0] || '', p[1] || '', p[2] || '']);
         } catch { setPhotos(['', '', '']); }
       } else {
-        const demoName = localStorage.getItem('userName') || 'Alex Rossi';
-        setProfile({
-          name: demoName,
-          city: 'Milano',
-          age: '26',
-          prompt1: 'Parco Sempione at golden hour with a 35mm lens 📸',
-          prompt2: 'Looking for buddies for trail runs, photography walks, and weekend coding jams',
-          prompt3: 'Top recommendation: always try the local specialty coffee first',
-          personalityTagline: 'Passionate photographer & weekend trail runner',
-          hobbies: 'Photography 📷, Hiking 🥾, Running 🏃, Coffee ☕, Coding 💻',
-          photosJson: '[]',
-        });
-        setSelectedHobbies(new Set(['Photography 📷', 'Hiking 🥾', 'Running 🏃', 'Coffee ☕', 'Coding 💻']));
+        // Honest empty state: never seed a fake profile on failure.
+        setLoadError(true);
       }
     } catch (err) {
-      console.warn('Profile fetch fell back to local state:', err);
-      const demoName = localStorage.getItem('userName') || 'Alex Rossi';
-      setProfile({
-        name: demoName,
-        city: 'Milano',
-        age: '26',
-        prompt1: 'Parco Sempione at golden hour with a 35mm lens 📸',
-        prompt2: 'Looking for buddies for trail runs, photography walks, and weekend coding jams',
-        prompt3: 'Top recommendation: always try the local specialty coffee first',
-        personalityTagline: 'Passionate photographer & weekend trail runner',
-        hobbies: 'Photography 📷, Hiking 🥾, Running 🏃, Coffee ☕, Coding 💻',
-        photosJson: '[]',
-      });
-      setSelectedHobbies(new Set(['Photography 📷', 'Hiking 🥾', 'Running 🏃', 'Coffee ☕', 'Coding 💻']));
+      console.warn('Profile fetch failed:', err);
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -105,6 +88,20 @@ export default function Profile() {
   };
 
   const handleSave = async () => {
+    // Age is optional, but when given it must be a real age: the backend
+    // has no age validation, and min/max on the input are HTML-only, so
+    // reject out-of-range values here with a visible error instead of
+    // silently saving them.
+    const rawAge = String(profile.age ?? '').trim();
+    if (rawAge !== '') {
+      const ageNum = Number(rawAge);
+      if (!Number.isInteger(ageNum) || ageNum < 18 || ageNum > 120) {
+        setAgeError('Age must be between 18 and 120.');
+        showToast('Age must be between 18 and 120', 'error');
+        return;
+      }
+    }
+    setAgeError('');
     setSaving(true);
     try {
       const userId = localStorage.getItem('userId');
@@ -179,15 +176,34 @@ export default function Profile() {
     );
   }
 
+  if (loadError) {
+    return (
+      <>
+        <div className="bg-mesh"><div className="orb orb-1"></div><div className="orb orb-2"></div><div className="orb orb-3"></div></div>
+        <Navbar />
+        <div style={{ maxWidth: '560px', margin: '120px auto 60px', padding: '0 24px', textAlign: 'center' }}>
+          <div style={{ fontSize: '2.5rem', marginBottom: 12 }}>⚠️</div>
+          <h1 style={{ fontSize: '1.5rem', fontWeight: 800, marginBottom: 8 }}>Couldn’t load your profile</h1>
+          <p style={{ color: 'var(--color-text-muted)', marginBottom: 24 }}>
+            We couldn’t reach the server. Your profile wasn’t changed — please try again.
+          </p>
+          <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
+            <button className="btn-primary" onClick={fetchProfile} style={{ padding: '12px 28px' }}>
+              Retry
+            </button>
+            <button className="btn-secondary" onClick={() => navigate('/dashboard')} style={{ padding: '12px 28px' }}>
+              Back to Dashboard
+            </button>
+          </div>
+        </div>
+      </>
+    );
+  }
+
   return (
     <>
       <div className="bg-mesh"><div className="orb orb-1"></div><div className="orb orb-2"></div><div className="orb orb-3"></div></div>
-      <Navbar brandLink="/dashboard" showLinks={[
-        { to: '/dashboard', label: 'Feed' },
-        { to: '/discover', label: 'Discover' },
-        { to: '/events', label: 'Events' },
-        { to: '/profile', label: 'Profile' },
-      ]} />
+      <Navbar />
 
       <div style={{ maxWidth: '800px', margin: '100px auto 60px', padding: '0 24px' }}>
         <div style={{ textAlign: 'center', marginBottom: '40px' }}>
@@ -223,7 +239,19 @@ export default function Profile() {
               </div>
               <div className="form-group">
                 <label htmlFor="profile-age"><i className="fas fa-birthday-cake"></i> Age</label>
-                <input type="number" id="profile-age" value={profile.age} onChange={(e) => setProfile({ ...profile, age: e.target.value })} placeholder="Your age" min="18" max="120" />
+                <input
+                  type="number" id="profile-age" value={profile.age}
+                  onChange={(e) => { setProfile({ ...profile, age: e.target.value }); if (ageError) setAgeError(''); }}
+                  placeholder="Your age" min="18" max="120"
+                  className={ageError ? 'input-error' : ''}
+                  aria-invalid={Boolean(ageError)}
+                  aria-describedby={ageError ? 'profile-age-error' : undefined}
+                />
+                {ageError && (
+                  <span id="profile-age-error" role="alert" style={{ fontSize: '0.82rem', color: '#dc2626', fontWeight: 600 }}>
+                    {ageError}
+                  </span>
+                )}
               </div>
             </div>
             <div className="form-group">

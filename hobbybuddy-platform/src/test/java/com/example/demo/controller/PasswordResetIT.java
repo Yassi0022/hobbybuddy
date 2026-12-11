@@ -2,9 +2,16 @@ package com.example.demo.controller;
 
 import com.example.demo.model.PasswordResetToken;
 import com.example.demo.model.User;
+import com.example.demo.repository.CommentRepository;
+import com.example.demo.repository.EventRepository;
+import com.example.demo.repository.InviteTokenRepository;
 import com.example.demo.repository.MatchRequestFeedbackRepository;
 import com.example.demo.repository.MatchRequestRepository;
+import com.example.demo.repository.MessageRepository;
 import com.example.demo.repository.PasswordResetTokenRepository;
+import com.example.demo.repository.PostLikeRepository;
+import com.example.demo.repository.PostRepository;
+import com.example.demo.repository.UserActivityRepository;
 import com.example.demo.repository.UserRepository;
 import com.example.demo.security.JwtUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -64,6 +71,27 @@ class PasswordResetIT {
     private MatchRequestFeedbackRepository feedbackRepository;
 
     @Autowired
+    private CommentRepository commentRepository;
+
+    @Autowired
+    private PostLikeRepository postLikeRepository;
+
+    @Autowired
+    private PostRepository postRepository;
+
+    @Autowired
+    private MessageRepository messageRepository;
+
+    @Autowired
+    private EventRepository eventRepository;
+
+    @Autowired
+    private InviteTokenRepository inviteTokenRepository;
+
+    @Autowired
+    private UserActivityRepository userActivityRepository;
+
+    @Autowired
     private PasswordEncoder passwordEncoder;
 
     @Autowired
@@ -109,10 +137,20 @@ class PasswordResetIT {
 
     @BeforeEach
     void setUp() {
-        // Clean up in FK-safe order (child tables first)
+        // Clean up in FK-safe order (children first). The *IT suites share
+        // one H2 database, so rows left by earlier classes (posts, invite
+        // tokens, activities, ...) must go before users, or the user
+        // delete fails on a foreign-key constraint.
+        commentRepository.deleteAll();
+        postLikeRepository.deleteAll();
+        postRepository.deleteAll();
+        messageRepository.deleteAll();
         feedbackRepository.deleteAll();
         matchRequestRepository.deleteAll();
+        eventRepository.deleteAll();
+        inviteTokenRepository.deleteAll();
         passwordResetTokenRepository.deleteAll();
+        userActivityRepository.deleteAll();
         userRepository.deleteAll();
 
         // Create a verified user

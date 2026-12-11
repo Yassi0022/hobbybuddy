@@ -26,6 +26,7 @@ export default function DiscoverPage() {
   const navigate = useNavigate();
   const {
     city, geoStatus, setManualCity, requestGeolocation, buildParams, hasLocation,
+    exploreAll, exploreAllUsers, clearExploreAll,
   } = useLocation();
   const {
     people, eventTeasers, suggestions, location, fallback, loading, refetch,
@@ -49,9 +50,17 @@ export default function DiscoverPage() {
   }, [city]);
 
   const handleExploreAll = useCallback(() => {
-    setManualCity('');
+    // Real "explore all": send all=true so the backend skips the city
+    // filter (and the profile-city fallback) instead of just clearing the
+    // manual city and silently falling back to the profile city.
+    exploreAllUsers();
     refetch();
-  }, [setManualCity, refetch]);
+  }, [exploreAllUsers, refetch]);
+
+  const handleBackToNearby = useCallback(() => {
+    clearExploreAll();
+    refetch();
+  }, [clearExploreAll, refetch]);
 
   const handleOpenProfile = useCallback((personId) => {
     navigate(`/profile/${personId}`);
@@ -141,9 +150,15 @@ export default function DiscoverPage() {
             </span>
           )}
 
-          {hasLocation && (
+          {hasLocation && !exploreAll && (
             <button className="btn-secondary" onClick={handleExploreAll} style={{ padding: '6px 14px', fontSize: '0.8rem' }}>
               <i className="fas fa-globe"></i> Explore all
+            </button>
+          )}
+
+          {exploreAll && (
+            <button className="btn-secondary" onClick={handleBackToNearby} style={{ padding: '6px 14px', fontSize: '0.8rem' }}>
+              <i className="fas fa-map-marker-alt"></i> Back to nearby
             </button>
           )}
         </div> {/* .location-bar */}
@@ -164,7 +179,7 @@ export default function DiscoverPage() {
         <div style={{ marginBottom: 40 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
             <h2 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 800, letterSpacing: '-0.02em' }}>
-              {city ? `People in ${city}` : 'People near you'}
+              {exploreAll ? 'Everyone on HobbyBuddy' : city ? `People in ${city}` : 'People near you'}
             </h2>
             {!loading && people.length > 0 && (
               <span style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>

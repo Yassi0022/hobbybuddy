@@ -12,6 +12,8 @@ import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerCo
 import org.springframework.web.socket.server.HandshakeHandler;
 import org.springframework.web.socket.server.support.DefaultHandshakeHandler;
 
+import com.example.demo.repository.UserRepository;
+
 import java.security.Principal;
 import java.util.List;
 import java.util.Map;
@@ -22,10 +24,13 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     private final com.example.demo.security.JwtUtil jwtUtil;
     private final JwtChannelInterceptor jwtChannelInterceptor;
+    private final UserRepository userRepository;
 
-    public WebSocketConfig(com.example.demo.security.JwtUtil jwtUtil, com.example.demo.config.JwtChannelInterceptor jwtChannelInterceptor) {
+    public WebSocketConfig(com.example.demo.security.JwtUtil jwtUtil, com.example.demo.config.JwtChannelInterceptor jwtChannelInterceptor,
+                           UserRepository userRepository) {
         this.jwtUtil = jwtUtil;
         this.jwtChannelInterceptor = jwtChannelInterceptor;
+        this.userRepository = userRepository;
     }
 
 
@@ -78,6 +83,11 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
      * Bind the authenticated Principal to the WebSocket session at handshake time.
      * Returns null when no valid JWT is presented, leaving the session
      * unauthenticated (the channel interceptor then rejects all frames).
+     * <p>
+     * P1 item 6: also enforces the authVersion check the HTTP filter
+     * performs (JwtRequestFilter) — without it, a token issued before a
+     * password change still opened a WebSocket for up to 24h. A stale
+     * token now fails the handshake exactly like a stale HTTP request.
      */
     private HandshakeHandler handshakeHandler() {
         return new DefaultHandshakeHandler() {
@@ -86,6 +96,19 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
                 String token = extractToken(request);
                 if (token != null && jwtUtil.validateToken(token)) {
                     String username = jwtUtil.extractUsername(token);
+                    int tokenAuthVersion = jwtUtil.extractAuthVersion(token);
+                    int currentAuthVersion = userRepository.findByEmail(username)
+                            .map(com.example.demo.model.User::getAuthVersion)
+                            .orElse(-1);
+                    if (currentAuthVersion < 0) {
+                        return null; // unknown user
+                    }
+                    if (tokenAuthVersion < currentAuthVersion) {
+                        org.slf4j.LoggerFactory.getLogger(WebSocketConfig.class)
+                                .warn("[AUTH] Rejected stale JWT on WS handshake for user {} (token authVersion={}, current={})",
+                                        username, tokenAuthVersion, currentAuthVersion);
+                        return null;
+                    }
                     // UsernamePasswordAuthenticationToken with non-empty authorities is
                     // treated as authenticated by Spring's messaging resolvers.
                     return new UsernamePasswordAuthenticationToken(username, null, List.of());
