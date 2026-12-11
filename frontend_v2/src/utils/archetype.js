@@ -1,34 +1,47 @@
+/**
+ * Archetype definitions — single source of truth shared with the backend.
+ *
+ * These trait centers MUST match ArchetypeService.java on the backend
+ * (openness, conscientiousness, extraversion, agreeableness, neuroticism,
+ * all 0-100, neuroticism raw: higher = more neurotic). The quiz reveal and
+ * the stored archetype are computed with the same 5-D Euclidean distance,
+ * so the archetype shown after the quiz is always the one saved on the
+ * profile — previously the frontend used a different 2-trait similarity
+ * score and the two disagreed (e.g. "The Explorer" on the reveal vs
+ * "The Champion" on the dashboard).
+ */
 const ARCHETYPES = [
-  { name: 'The Visionary', emoji: '🔮', desc: 'Creative, curious, and always exploring new ideas.', traits: { openness: 80, extraversion: 60 } },
-  { name: 'The Champion', emoji: '🏆', desc: 'Energetic, sociable, and natural-born leader.', traits: { extraversion: 80, agreeableness: 70 } },
-  { name: 'The Guardian', emoji: '🛡️', desc: 'Reliable, organized, and always there for others.', traits: { conscientiousness: 80, agreeableness: 70 } },
-  { name: 'The Diplomat', emoji: '🕊️', desc: 'Empathetic, cooperative, and a natural peacemaker.', traits: { agreeableness: 80, extraversion: 50 } },
-  { name: 'The Analyst', emoji: '🔬', desc: 'Thoughtful, detail-oriented, and intellectually sharp.', traits: { conscientiousness: 70, openness: 70 } },
-  { name: 'The Explorer', emoji: '🧭', desc: 'Adventurous, open-minded, and always seeking new experiences.', traits: { openness: 80, extraversion: 70 } },
-  { name: 'The Anchor', emoji: '⚓', desc: 'Calm, stable, and the rock everyone leans on.', traits: { neuroticism: 20, conscientiousness: 70 } },
-  { name: 'The Catalyst', emoji: '⚡', desc: 'Dynamic, inspiring, and sparks change wherever they go.', traits: { extraversion: 70, openness: 70 } },
+  { name: 'The Visionary', emoji: '🔮', desc: 'Creative, curious, and always exploring new ideas.', traits: { openness: 80, conscientiousness: 50, extraversion: 60, agreeableness: 50, neuroticism: 50 } },
+  { name: 'The Champion', emoji: '🏆', desc: 'Energetic, sociable, and natural-born leader.', traits: { openness: 50, conscientiousness: 60, extraversion: 80, agreeableness: 70, neuroticism: 50 } },
+  { name: 'The Guardian', emoji: '🛡️', desc: 'Reliable, organized, and always there for others.', traits: { openness: 40, conscientiousness: 80, extraversion: 40, agreeableness: 70, neuroticism: 30 } },
+  { name: 'The Diplomat', emoji: '🕊️', desc: 'Empathetic, cooperative, and a natural peacemaker.', traits: { openness: 55, conscientiousness: 50, extraversion: 50, agreeableness: 80, neuroticism: 45 } },
+  { name: 'The Analyst', emoji: '🔬', desc: 'Thoughtful, detail-oriented, and intellectually sharp.', traits: { openness: 70, conscientiousness: 70, extraversion: 40, agreeableness: 45, neuroticism: 50 } },
+  { name: 'The Explorer', emoji: '🧭', desc: 'Adventurous, open-minded, and always seeking new experiences.', traits: { openness: 80, conscientiousness: 45, extraversion: 70, agreeableness: 55, neuroticism: 50 } },
+  { name: 'The Anchor', emoji: '⚓', desc: 'Calm, stable, and the rock everyone leans on.', traits: { openness: 40, conscientiousness: 70, extraversion: 40, agreeableness: 60, neuroticism: 20 } },
+  { name: 'The Catalyst', emoji: '⚡', desc: 'Dynamic, inspiring, and sparks change wherever they go.', traits: { openness: 70, conscientiousness: 50, extraversion: 70, agreeableness: 50, neuroticism: 55 } },
 ];
+
+const TRAIT_KEYS = ['openness', 'conscientiousness', 'extraversion', 'agreeableness', 'neuroticism'];
 
 export function getArchetype(traits) {
   if (!traits) return ARCHETYPES[0];
-  const scores = {
-    openness: traits.openness || 50,
-    conscientiousness: traits.conscientiousness || 50,
-    extraversion: traits.extraversion || 50,
-    agreeableness: traits.agreeableness || 50,
-    neuroticism: 100 - (traits.neuroticism || 50),
-  };
+  const scores = {};
+  TRAIT_KEYS.forEach((key) => {
+    scores[key] = traits[key] ?? 50;
+  });
 
   let bestMatch = ARCHETYPES[0];
-  let bestScore = -1;
+  let bestDist = Infinity;
 
   ARCHETYPES.forEach((arch) => {
-    let score = 0;
-    Object.keys(arch.traits).forEach((trait) => {
-      score += 100 - Math.abs((scores[trait] || 50) - arch.traits[trait]);
+    let sumSq = 0;
+    TRAIT_KEYS.forEach((key) => {
+      const diff = (scores[key] ?? 50) - arch.traits[key];
+      sumSq += diff * diff;
     });
-    if (score > bestScore) {
-      bestScore = score;
+    const dist = Math.sqrt(sumSq);
+    if (dist < bestDist) {
+      bestDist = dist;
       bestMatch = arch;
     }
   });
