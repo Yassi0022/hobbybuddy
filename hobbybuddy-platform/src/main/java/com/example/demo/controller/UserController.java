@@ -70,6 +70,9 @@ public class UserController {
     private com.example.demo.service.ArchetypeService archetypeService;
 
     @Autowired
+    private com.example.demo.service.LocationService locationService;
+
+    @Autowired
     private MatchingService matchingService;
 
     @Autowired
@@ -538,7 +541,11 @@ public class UserController {
         if (payload.containsKey("prompt1")) user.setPrompt1((String) payload.get("prompt1"));
         if (payload.containsKey("prompt2")) user.setPrompt2((String) payload.get("prompt2"));
         if (payload.containsKey("prompt3")) user.setPrompt3((String) payload.get("prompt3"));
-        if (payload.containsKey("city")) user.setCity((String) payload.get("city"));
+        // Normalize the city at write time ("Roma" -> "Rome") so stored
+        // cities match the normalized form every query and boost compares
+        // against. Legacy rows with raw names are still handled by
+        // normalizing on comparison (see MatchingService / DiscoverController).
+        if (payload.containsKey("city")) user.setCity(locationService.normalizeCity((String) payload.get("city")));
         if (payload.containsKey("age")) user.setAge((Integer) payload.get("age"));
         if (payload.containsKey("personalityTagline")) user.setPersonalityTagline((String) payload.get("personalityTagline"));
         if (payload.containsKey("hobbies")) user.setHobbies((String) payload.get("hobbies"));
