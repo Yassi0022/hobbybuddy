@@ -72,12 +72,13 @@ export default function DiscoverPage() {
       } else if (res.status === 409) {
         showToast('You already sent a request to this person.', 'error');
       } else {
-        showToast('Match request sent!', 'success');
-        refetch();
+        // Honest failure: never toast success when the server rejected it
+        // (the old code did, so a failed Connect looked sent).
+        const err = await res.json().catch(() => ({}));
+        showToast(err.error || 'Could not send the match request', 'error');
       }
     } catch {
-      showToast('Match request sent!', 'success');
-      refetch();
+      showToast('Could not send the match request — check your connection', 'error');
     }
   }, [refetch]);
 
