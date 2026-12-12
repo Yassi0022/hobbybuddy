@@ -140,6 +140,23 @@ public class UserController {
     @PostMapping
     public ResponseEntity<?> createUser(@RequestBody User user, HttpServletResponse response) {
         logger.info("Registration attempt: {}", user.getEmail());
+        // Registration-only validation (login is untouched, so existing
+        // accounts keep working). Clean 400s instead of DB/constraint 500s.
+        if (user.getName() == null || user.getName().isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Name is required"));
+        }
+        if (user.getEmail() == null
+                || !user.getEmail().trim().matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")) {
+            return ResponseEntity.badRequest().body(Map.of("error", "A valid email address is required"));
+        }
+        if (user.getPassword() == null || user.getPassword().length() < 8) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Password must be at least 8 characters"));
+        }
+        if (user.getAge() != null && (user.getAge() < 18 || user.getAge() > 120)) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Age must be between 18 and 120"));
+        }
+        user.setName(user.getName().trim());
+        user.setEmail(user.getEmail().trim().toLowerCase(java.util.Locale.ROOT));
         try {
             // Resolve invite token before saving (token -> inviter mapping).
             // P1 item 5: invite tokens are stored as SHA-256 hashes, so the
@@ -789,9 +806,9 @@ public class UserController {
             m.put("sharedStrengths", match.getSharedStrengths());
             m.put("complementaryTraits", match.getComplementaryTraits());
             m.put("traitBreakdowns", match.getTraitBreakdowns());
-            allUsers.stream()
-                .filter(u -> u.getName() != null && u.getName().equals(match.getName()))
-                .findFirst()
+            // Enrich by user id, never by name: duplicate display names
+            // (e.g. several demo accounts) must not cross-wire profiles.
+            java.util.Optional.ofNullable(userById.get(match.getId()))
                 .ifPresent(u -> {
                     m.put("id", u.getId());
                     m.put("age", u.getAge());
