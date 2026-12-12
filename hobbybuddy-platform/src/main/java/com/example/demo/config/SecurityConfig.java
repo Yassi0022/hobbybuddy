@@ -88,7 +88,11 @@ public class SecurityConfig {
                 .requestMatchers("/api/health").permitAll()
                 .requestMatchers("/api/users/login", "/api/users/register", "/api/users").permitAll()
                 .requestMatchers("/api/users/forgot-password", "/api/users/reset-password").permitAll()
-                .requestMatchers("/ws-chat/**", "/uploads/**", "/api/photos/file/**").permitAll()
+                // Uploaded photos/attachments are served from Cloudinary's
+                // CDN, never from this server — so there is no public
+                // /uploads/** or /api/photos/file/** route to permit.
+                // POST /api/photos falls under /api/** authenticated below.
+                .requestMatchers("/ws-chat/**").permitAll()
                 .requestMatchers("/api/messages/**").authenticated()
                 // Events: GET is public (browsing), POST/PUT/DELETE require auth
                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/events", "/api/events/**").permitAll()
