@@ -5,6 +5,7 @@ import com.example.demo.model.MatchRequest;
 import com.example.demo.model.User;
 import com.example.demo.repository.*;
 import com.example.demo.security.JwtUtil;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -70,6 +71,25 @@ class P3LeftoversIT {
         userB = saveUser("b@p3.test", "Bob");
         tokenA = jwtUtil.generateToken(userA.getEmail());
         tokenB = jwtUtil.generateToken(userB.getEmail());
+    }
+
+    @AfterEach
+    void tearDown() {
+        // Leave the shared H2 database clean: some older suites
+        // (InviteReferralIT) only delete invite/password tokens before
+        // users, so a leftover match request here breaks their setUp
+        // with an FK violation.
+        commentRepository.deleteAll();
+        postLikeRepository.deleteAll();
+        postRepository.deleteAll();
+        messageRepository.deleteAll();
+        feedbackRepository.deleteAll();
+        matchRequestRepository.deleteAll();
+        eventRepository.deleteAll();
+        inviteTokenRepository.deleteAll();
+        passwordResetTokenRepository.deleteAll();
+        userActivityRepository.deleteAll();
+        userRepository.deleteAll();
     }
 
     private User saveUser(String email, String name) {
