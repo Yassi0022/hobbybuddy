@@ -2,9 +2,7 @@ package com.example.demo.controller;
 
 import com.example.demo.model.InviteToken;
 import com.example.demo.model.User;
-import com.example.demo.repository.InviteTokenRepository;
-import com.example.demo.repository.PasswordResetTokenRepository;
-import com.example.demo.repository.UserRepository;
+import com.example.demo.repository.*;
 import com.example.demo.security.JwtUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -38,6 +36,15 @@ class InviteReferralIT {
     @Autowired
     private PasswordResetTokenRepository passwordResetTokenRepository;
 
+    @Autowired private CommentRepository commentRepository;
+    @Autowired private PostLikeRepository postLikeRepository;
+    @Autowired private PostRepository postRepository;
+    @Autowired private MessageRepository messageRepository;
+    @Autowired private MatchRequestRepository matchRequestRepository;
+    @Autowired private MatchRequestFeedbackRepository feedbackRepository;
+    @Autowired private EventRepository eventRepository;
+    @Autowired private UserActivityRepository userActivityRepository;
+
     @Autowired
     private PasswordEncoder passwordEncoder;
 
@@ -51,9 +58,20 @@ class InviteReferralIT {
 
     @BeforeEach
     void setUp() {
-        // Clean up child tables first (FK-safe order)
+        // Clean up child tables first (FK-safe order). The *IT suites
+        // share one H2 database and execution order is not guaranteed:
+        // deleting users while another suite's match requests/posts/etc.
+        // still reference them fails setUp with an FK violation.
+        commentRepository.deleteAll();
+        postLikeRepository.deleteAll();
+        postRepository.deleteAll();
+        messageRepository.deleteAll();
+        feedbackRepository.deleteAll();
+        matchRequestRepository.deleteAll();
+        eventRepository.deleteAll();
         inviteTokenRepository.deleteAll();
         passwordResetTokenRepository.deleteAll();
+        userActivityRepository.deleteAll();
         userRepository.deleteAll();
 
         // Create a verified inviter user
