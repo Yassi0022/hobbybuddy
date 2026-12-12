@@ -421,17 +421,37 @@ class MessageControllerIT {
                 .andExpect(status().isForbidden());
     }
 
-    // 21. Valid attachment with a confirmed match -> 501 (Cloudinary not configured)
+    // 21. Valid attachment with a confirmed match -> 200, saved IMAGE
+    // message carrying the (stub) Cloudinary URL. The test profile's
+    // CloudinaryServiceStub stands in for the real SDK — no network.
     @Test
-    void attachmentValidReturnsNotImplemented() throws Exception {
+    void attachmentValidUploadsAndSavesImageMessage() throws Exception {
         mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                         .multipart("/api/messages/attachment")
                         .file(new org.springframework.mock.web.MockMultipartFile(
                                 "file", "photo.png", "image/png", "fake-png".getBytes()))
                         .param("receiverId", String.valueOf(userBId))
                         .header("Authorization", "Bearer " + userAToken))
-                .andExpect(status().isNotImplemented())
-                .andExpect(jsonPath("$.error").isString());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.messageType").value("IMAGE"))
+                .andExpect(jsonPath("$.attachmentUrl").value("https://example.com/photo.png"))
+                .andExpect(jsonPath("$.attachmentName").value("photo.png"))
+                .andExpect(jsonPath("$.senderId").value(userAId.intValue()))
+                .andExpect(jsonPath("$.receiverId").value(userBId.intValue()));
+    }
+
+    // 21b. Valid PDF attachment -> 200, saved FILE message
+    @Test
+    void attachmentPdfSavesFileMessage() throws Exception {
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .multipart("/api/messages/attachment")
+                        .file(new org.springframework.mock.web.MockMultipartFile(
+                                "file", "doc.pdf", "application/pdf", "%PDF".getBytes()))
+                        .param("receiverId", String.valueOf(userBId))
+                        .header("Authorization", "Bearer " + userAToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.messageType").value("FILE"))
+                .andExpect(jsonPath("$.attachmentUrl").value("https://example.com/doc.pdf"));
     }
 
     // 22. Disallowed file type -> 400, before any storage attempt

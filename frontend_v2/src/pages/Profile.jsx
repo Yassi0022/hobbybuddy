@@ -263,8 +263,17 @@ export default function Profile() {
 
         <div className="auth-card" style={{ marginBottom: '30px' }}>
           <h3 style={{ marginBottom: '20px', fontSize: '1.2rem' }}><i className="fas fa-camera" style={{ color: 'var(--color-accent-warm)', marginRight: '10px' }}></i>Profile Photos</h3>
-          <p style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', marginBottom: '16px' }}>Add up to 3 photos — drag & drop or click to upload</p>
-          <PhotoUpload photos={photos} onChange={setPhotos} maxPhotos={3} />
+          <p style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', marginBottom: '16px' }}>Add up to 3 photos (JPEG, PNG, WebP or GIF, max 10 MB each) — drag & drop or click to upload. Photos upload right away; removals apply when you save.</p>
+          <PhotoUpload
+            photos={photos}
+            onChange={(next) => {
+              setPhotos(next);
+              // Keep profile.photosJson in sync so completion % and the
+              // save payload reflect uploads immediately.
+              setProfile((prev) => ({ ...prev, photosJson: JSON.stringify(next.filter(Boolean)) }));
+            }}
+            maxPhotos={3}
+          />
         </div>
 
         <div className="auth-card" style={{ marginBottom: '30px' }}>

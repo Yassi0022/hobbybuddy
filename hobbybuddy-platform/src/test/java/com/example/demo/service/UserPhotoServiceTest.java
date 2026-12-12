@@ -38,7 +38,7 @@ class UserPhotoServiceTest {
     @BeforeEach
     void setUp() {
         // @Value is not injected by Mockito — set maxFileSize manually (5 MB default)
-        ReflectionTestUtils.setField(userPhotoService, "maxFileSize", 5242880L);
+        ReflectionTestUtils.setField(userPhotoService, "maxFileSize", 10485760L);
         user = new User();
         user.setId(1L);
         // start with empty photo list
@@ -54,7 +54,7 @@ class UserPhotoServiceTest {
 
     @Test
     void uploadRejectsOversizedFile() {
-        byte[] big = new byte[6 * 1024 * 1024]; // 6 MB
+        byte[] big = new byte[11 * 1024 * 1024]; // 11 MB, over the 10 MB cap
         MultipartFile file = new MockMultipartFile("file", "big.png", "image/png", big);
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> userPhotoService.addPhoto(user, file));
         assertTrue(ex.getMessage().contains("File exceeds max size"));
@@ -64,24 +64,53 @@ class UserPhotoServiceTest {
     void addPhotoSuccessful() throws IOException {
         MultipartFile file = new MockMultipartFile("file", "img.png", "image/png", "data".getBytes());
         PhotoInfo mockInfo = new PhotoInfo("https://example.com/img.png", "publicId123");
-        when(cloudinaryService.upload(any(MultipartFile.class), eq(user.getId()))).thenReturn(mockInfo);
+        when(cloudinaryService.upload(any(MultipartFile.class), eq(user.getId()), anyString())).thenReturn(mockInfo);
         PhotoInfo result = userPhotoService.addPhoto(user, file);
         assertEquals(mockInfo, result);
         verify(userRepository).save(user);
         assertEquals(1, user.getPhotoList().size());
-        assertNull(user.getPhotosJson()); // legacy cleared
+        // The URL must be persisted in photos_json — photoList is transient,
+        // so clearing photosJson (the old behaviour) lost the photo.
+        assertEquals("[\"https://example.com/img.png\"]", user.getPhotosJson());
     }
 
     @Test
     void cannotAddMoreThanThreePhotos() throws IOException {
-        // Fill with three existing photos
-        List<PhotoInfo> list = new ArrayList<>();
-        list.add(new PhotoInfo("url1", "id1"));
-        list.add(new PhotoInfo("url2", "id2"));
-        list.add(new PhotoInfo("url3", "id3"));
-        user.setPhotoList(list);
+        // Three photos already persisted in photos_json
+        user.setPhotosJson("[\"url1\",\"url2\",\"url3\"]");
         MultipartFile file = new MockMultipartFile("file", "img.png", "image/png", "data".getBytes());
         IllegalStateException ex = assertThrows(IllegalStateException.class, () -> userPhotoService.addPhoto(user, file));
         assertTrue(ex.getMessage().contains("Maximum of 3 photos allowed"));
+    }
+
+    @Test
+    void replaceSlotKeepsOtherPhotos() throws IOException {
+        user.setPhotosJson("[\"url1\",\"url2\",\"url3\"]");
+        MultipartFile file = new MockMultipartFile("file", "new.png", "image/png", "data".getBytes());
+        PhotoInfo mockInfo = new PhotoInfo("https://example.com/new.png", "publicIdNew");
+        when(cloudinaryService.upload(any(MultipartFile.class), eq(user.getId()), anyString())).thenReturn(mockInfo);
+
+        userPhotoService.addPhoto(user, file, 1);
+
+        assertEquals("[\"url1\",\"https://example.com/new.png\",\"url3\"]", user.getPhotosJson());
+        verify(userRepository).save(user);
+    }
+
+    @Test
+    void appendsToExistingPersistedPhotos() throws IOException {
+        user.setPhotosJson("[\"url1\"]");
+        MultipartFile file = new MockMultipartFile("file", "img.png", "image/png", "data".getBytes());
+        PhotoInfo mockInfo = new PhotoInfo("https://example.com/img.png", "publicId123");
+        when(cloudinaryService.upload(any(MultipartFile.class), eq(user.getId()), anyString())).thenReturn(mockInfo);
+
+        userPhotoService.addPhoto(user, file);
+
+        assertEquals("[\"url1\",\"https://example.com/img.png\"]", user.getPhotosJson());
+    }
+
+    @Test
+    void invalidSlotRejected() {
+        MultipartFile file = new MockMultipartFile("file", "img.png", "image/png", "data".getBytes());
+        assertThrows(IllegalArgumentException.class, () -> userPhotoService.addPhoto(user, file, 3));
     }
 }

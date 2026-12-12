@@ -88,7 +88,17 @@ public class SecurityConfig {
                 .requestMatchers("/api/health").permitAll()
                 .requestMatchers("/api/users/login", "/api/users/register", "/api/users").permitAll()
                 .requestMatchers("/api/users/forgot-password", "/api/users/reset-password").permitAll()
-                .requestMatchers("/ws-chat/**", "/uploads/**", "/api/photos/file/**").permitAll()
+                // Email verification: the link is clicked and resend is requested
+                // before login, so both must be reachable unauthenticated.
+                // (JwtRequestFilter already allowlists them for the verification
+                // gate; without permitAll here they fell under /api/** and 401'd.)
+                .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/users/verify").permitAll()
+                .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/users/send-verification").permitAll()
+                // Uploaded photos/attachments are served from Cloudinary's
+                // CDN, never from this server — so there is no public
+                // /uploads/** or /api/photos/file/** route to permit.
+                // POST /api/photos falls under /api/** authenticated below.
+                .requestMatchers("/ws-chat/**").permitAll()
                 .requestMatchers("/api/messages/**").authenticated()
                 // Events: GET is public (browsing), POST/PUT/DELETE require auth
                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/events", "/api/events/**").permitAll()

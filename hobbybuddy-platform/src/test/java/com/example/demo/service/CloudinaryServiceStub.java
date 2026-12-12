@@ -15,6 +15,11 @@ import java.io.IOException;
 public class CloudinaryServiceStub implements CloudinaryService {
 
     @Override
+    public boolean isConfigured() {
+        return true;
+    }
+
+    @Override
     public PhotoInfo upload(MultipartFile file, Long userId) throws IOException {
         return new PhotoInfo("https://example.com/" + file.getOriginalFilename(), "stub-" + userId);
     }

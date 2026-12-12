@@ -451,6 +451,8 @@ public class UserController {
      * Re-send verification email (for users who lost the first email).
      */
     @PostMapping("/send-verification")
+    @Transactional // markAllActiveAsUsed is a @Modifying query — without a
+                   // transaction it throws InvalidDataAccessApiUsageException (500)
     public ResponseEntity<?> sendVerification(@RequestBody Map<String, String> body) {
         String email = body.get("email");
         if (email == null || email.isBlank()) {
