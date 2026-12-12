@@ -4,7 +4,7 @@ import { showToast } from '../../utils/toast';
  * Premium event card — editorial hierarchy, restrained colors.
  * No generic SaaS look. Warm terracotta + slate, not indigo.
  */
-export default function EventCard({ event, onJoin }) {
+export default function EventCard({ event, onJoin, onLeave }) {
   const {
     id, title = '', description = '', hobbyCategory = '',
     location = '', city = '', date = null,
@@ -29,7 +29,7 @@ export default function EventCard({ event, onJoin }) {
       else showToast('Event link not available', 'error');
       return;
     }
-    if (joined) { showToast('You have already joined this event', 'info'); return; }
+    if (joined) { if (onLeave) await onLeave(id); return; }
     if (isFull)  { showToast('This event is full', 'error'); return; }
     if (onJoin) await onJoin(id);
   };
@@ -96,8 +96,8 @@ export default function EventCard({ event, onJoin }) {
             Get tickets <i className="fas fa-external-link-alt" style={{ fontSize: '0.7rem' }}></i>
           </button>
         ) : joined ? (
-          <button className="btn-secondary" disabled style={{ flex: 1, opacity: 0.5 }}>
-            ✓ Joined
+          <button className="btn-secondary" onClick={handleAction} disabled={!onLeave} style={{ flex: 1 }}>
+            ✓ Joined — Leave event
           </button>
         ) : (
           <button
