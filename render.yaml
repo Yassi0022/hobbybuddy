@@ -1,56 +1,121 @@
+# Render Blueprint — aligned to the LIVE services on 2026-12-12.
+#
+# Reality this file now describes (verified against the Render API):
+#   - hobbybuddy-backend: Docker runtime, rootDir hobbybuddy-platform,
+#     hobbybuddy-platform/Dockerfile. API-only: it does NOT serve the
+#     frontend (GET / returns 404). The React frontend lives on Vercel
+#     (https://hobbybuddy.vercel.app, no custom domain).
+#   - hobbybuddy-matching: Python runtime (not Docker), rootDir
+#     matching-engine, uvicorn on $PORT. No health check path is set
+#     live, even though the app exposes /health.
+#   - Database: TiDB Cloud Starter, AWS Frankfurt eu-central-1
+#     (connection details are dashboard env vars, never committed).
+#
+# The previous version of this file declared a Java runtime that built
+# the frontend into the JAR and a Docker matching service on port
+# 8001 — neither matched production, so a Blueprint sync would have
+# broken both services. Env vars below mirror the live names;
+# dashboard-managed values are `sync: false` so a sync cannot clobber
+# secrets or tuned values. Only safe, idempotent defaults carry a
+# value here.
+
 services:
-  # ── Service 1: Spring Boot web app (Java) ──────────────────────────────────
+  # ── Service 1: Spring Boot backend (Docker, API-only) ─────────────
   - type: web
-    name: hobbybuddy
-    runtime: java
-    buildCommand: cd frontend_v2 && npm install && npm run build && cp -r dist/* ../hobbybuddy-platform/src/main/resources/static/ && cd ../hobbybuddy-platform && mvn package -DskipTests
-    startCommand: JAVA_OPTS="-XX:+UseG1GC -Xms256m -Xmx512m -Dspring.main.lazy-initialization=true -Dspring.main.banner-mode=off" java -jar hobbybuddy-platform/target/demo-0.0.1-SNAPSHOT.jar
+    name: hobbybuddy-backend
+    runtime: docker
+    rootDir: hobbybuddy-platform
+    dockerfilePath: ./Dockerfile
+    branch: main
+    autoDeploy: true
+    region: frankfurt
+    plan: free
+    healthCheckPath: /api/health
     envVars:
       - key: SPRING_PROFILES_ACTIVE
         value: prod
+      # Datasource (TiDB Cloud Frankfurt) — dashboard-managed.
       - key: SPRING_DATASOURCE_URL
         sync: false
       - key: SPRING_DATASOURCE_USERNAME
         sync: false
       - key: SPRING_DATASOURCE_PASSWORD
         sync: false
+      - key: SPRING_DATASOURCE_DRIVER_CLASS_NAME
+        sync: false
+      # Live value is "update"; application-prod.properties says
+      # "validate". Schema was verified validate-ready on 2026-12-12,
+      # but the flip is an explicit owner decision, so this stays
+      # dashboard-managed instead of being forced by a sync.
+      - key: SPRING_JPA_HIBERNATE_DDL_AUTO
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      # Email. NOTE: Render free web services block outbound SMTP
+      # ports 25/465/587, so Gmail SMTP cannot work here; the planned
+      # fix is Brevo on port 2525 (owner-created account). Values are
+      # dashboard-managed either way.
       - key: EMAIL_ENABLED
         value: "true"
-      # Email verification gate: currently OFF by explicit choice (users are
-      # auto-verified on registration so they can onboard immediately).
-      # Set to "true" to require email verification before API access —
-      # only do that once SMTP delivery is confirmed working in production.
+      # Email verification gate: OFF by explicit choice. Only set to
+      # "true" once email delivery is proven in production.
       - key: APP_EMAIL_VERIFICATION_REQUIRED
         value: "false"
       - key: EMAIL_FROM
-        value: "noreply@hobbybuddy.com"
+        sync: false
       - key: EMAIL_HOST
         sync: false
       - key: EMAIL_PORT
+        sync: false
+      - key: EMAIL_TLS
         sync: false
       - key: EMAIL_USERNAME
         sync: false
       - key: EMAIL_PASSWORD
         sync: false
-      - key: FRONTEND_ORIGINS
-        value: "https://hobbybuddy.app,https://hobbybuddy.vercel.app,https://*.vercel.app"
       - key: FRONTEND_URL
         value: "https://hobbybuddy.vercel.app"
+      - key: FRONTEND_ORIGINS
+        value: "https://hobbybuddy.app,https://hobbybuddy.vercel.app,https://*.vercel.app"
+      # Matching engine (Service 2) + shared secret.
       - key: FASTAPI_URL
         fromService:
           type: web
           name: hobbybuddy-matching
           envVarKey: RENDER_EXTERNAL_URL
-    healthCheckPath: /api/health
-    plan: free
+      - key: FASTAPI_API_KEY
+        sync: false
+      # Photo storage (Cloudinary free tier) — dashboard-managed.
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      # Not declared: TICKETMASTER_API_KEY does not exist live yet
+      # (owner must create the Ticketmaster developer account/key).
+      # Declare it here as sync: false once it is set in the dashboard.
 
-  # ── Service 2: Python matching engine (FastAPI) ────────────────────────────
+  # ── Service 2: Python matching engine (FastAPI) ───────────────────
   - type: web
     name: hobbybuddy-matching
-    runtime: docker
-    dockerfilePath: matching-engine/Dockerfile
-    envVars:
-      - key: PORT
-        value: 8001
-    healthCheckPath: /health
+    runtime: python
+    rootDir: matching-engine
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    branch: main
+    autoDeploy: true
+    region: frankfurt
     plan: free
+    # No healthCheckPath live (the app does expose GET /health;
+    # enabling the check is a behavior change, left to the owner).
+    envVars:
+      - key: PYTHON_VERSION
+        sync: false
+      # Shared secret; must equal the backend's FASTAPI_API_KEY.
+      - key: MATCHING_API_KEY
+        sync: false
+      # Not declared: AIVEN_URL / AIVEN_USER / AIVEN_PASSWORD /
+      # DATABASE_URL still exist on the live service as leftovers from
+      # the retired Aiven database. The engine does not read them;
+      # delete them in the dashboard when convenient.
