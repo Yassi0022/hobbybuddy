@@ -1,6 +1,8 @@
 package com.example.demo.controller;
 
+import com.example.demo.model.PasswordResetToken;
 import com.example.demo.model.User;
+import com.example.demo.service.PasswordResetService;
 import com.example.demo.repository.CommentRepository;
 import com.example.demo.repository.EventRepository;
 import com.example.demo.repository.InviteTokenRepository;
@@ -266,5 +268,67 @@ class EmailVerificationFeatureFlagIT {
                         .content(regBody))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error").value("Email already registered"));
+    }
+
+    // ═══════════════════════════════════════════════════════════════════
+    //  Verification endpoints must be reachable WITHOUT authentication
+    //  (the email link is clicked and resend is requested before login).
+    //  Regression: they used to fall under /api/** authenticated -> 401.
+    // ═══════════════════════════════════════════════════════════════════
+
+    @Test
+    void verifyWithInvalidTokenUnauthenticatedReturns400Not401() throws Exception {
+        mockMvc.perform(get("/api/users/verify").param("token", "not-a-real-token"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Invalid or expired verification token"));
+    }
+
+    @Test
+    void verifyWithValidTokenUnauthenticatedVerifiesUser() throws Exception {
+        User user = new User();
+        user.setEmail("verify-me@test.com");
+        user.setPassword(passwordEncoder.encode("pass123456"));
+        user.setEmailVerified(false);
+        user.setName("VerifyMe");
+        user = userRepository.save(user);
+
+        String rawToken = "test-verification-token-0123456789";
+        passwordResetTokenRepository.save(new PasswordResetToken(
+                PasswordResetService.sha256Hex(rawToken), user,
+                java.time.LocalDateTime.now().plusHours(24)));
+
+        mockMvc.perform(get("/api/users/verify").param("token", rawToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.verified").value(true));
+
+        org.junit.jupiter.api.Assertions.assertTrue(
+                userRepository.findByEmail("verify-me@test.com").orElseThrow().isEmailVerified());
+    }
+
+    @Test
+    void sendVerificationUnauthenticatedReturnsNeutral200AndCreatesToken() throws Exception {
+        User user = new User();
+        user.setEmail("resend-me@test.com");
+        user.setPassword(passwordEncoder.encode("pass123456"));
+        user.setEmailVerified(false);
+        user.setName("ResendMe");
+        user = userRepository.save(user);
+
+        mockMvc.perform(post("/api/users/send-verification")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\": \"resend-me@test.com\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value(
+                        "If the email exists and is unverified, a verification link has been sent."));
+
+        org.junit.jupiter.api.Assertions.assertFalse(
+                passwordResetTokenRepository.findAllByUserOrderByCreatedAtDesc(user).isEmpty(),
+                "Resend should create a verification token");
+
+        // Unknown email: same neutral 200, no enumeration, no 401.
+        mockMvc.perform(post("/api/users/send-verification")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\": \"nobody@test.com\"}"))
+                .andExpect(status().isOk());
     }
 }
