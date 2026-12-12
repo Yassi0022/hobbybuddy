@@ -1,0 +1,29 @@
+-- Flyway migration V10.5: events.location must exist before V11 runs.
+--
+-- The fresh-database bug this fixes: V1 creates `events` WITHOUT a
+-- `location` column (only title/description/start_time/end_time), but
+-- V11's backfill UPDATE reads `location`, and the column was only
+-- created later by V12. On the live TiDB database this never fired
+-- because Hibernate (ddl-auto=update) had already created `location`
+-- before Flyway first ran. On a from-scratch database, Flyway fails
+-- at V11 with "Unknown column 'location'".
+--
+-- Why an out-of-order V10.5 instead of editing V11: editing an applied
+-- migration changes its checksum, so the next production deploy would
+-- fail Flyway validation until someone hand-repairs
+-- flyway_schema_history on the live DB (with a rollback trap if the
+-- deploy then fails). Inserting V10.5 needs no live-DB surgery: the
+-- guarded ADD is a no-op where `location` already exists (live), and
+-- creates it where it does not (fresh). It requires
+-- spring.flyway.out-of-order=true (set in application.properties),
+-- otherwise Flyway refuses to apply a migration below the current
+-- version on databases already at V11+.
+--
+-- Guarded IF NOT EXISTS syntax is TiDB/H2 only, same constraint as
+-- V12/V13: fresh-database migration is supported on TiDB (production)
+-- and H2 (tests, Flyway disabled), not plain MySQL 8.
+--
+-- Column definition mirrors V12's guarded add exactly, so fresh and
+-- live schemas converge: VARCHAR(255) NOT NULL DEFAULT ''.
+
+ALTER TABLE events ADD COLUMN IF NOT EXISTS location VARCHAR(255) NOT NULL DEFAULT '';
