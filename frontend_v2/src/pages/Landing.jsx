@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import styles from '../styles/landing.module.css';
+import { useAuth } from '../context/useAuth';
 
 const HOBBY_MARQUEE = [
   { icon: 'fa-camera', label: 'Photography' },
@@ -62,6 +63,7 @@ const STEPS = [
 ];
 
 export default function Landing() {
+  const { token } = useAuth();
   const [searchParams] = useSearchParams();
   const [scrolled, setScrolled] = useState(false);
   const [visibleSections, setVisibleSections] = useState(new Set());
@@ -115,10 +117,18 @@ export default function Landing() {
             <span>HobbyBuddy</span>
           </Link>
           <div className={styles.navActions}>
-            <Link to="/login" className={styles.navSignIn}>Sign In</Link>
-            <Link to="/register" className={styles.navCta}>
-              Get Started
-            </Link>
+            {token ? (
+              <Link to="/dashboard" className={styles.navCta}>
+                Go to Dashboard
+              </Link>
+            ) : (
+              <>
+                <Link to="/login" className={styles.navSignIn}>Sign In</Link>
+                <Link to="/register" className={styles.navCta}>
+                  Get Started
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </nav>
@@ -151,8 +161,8 @@ export default function Landing() {
               </p>
 
               <div className={styles.heroCtas}>
-                <Link to="/register" className={styles.heroCtaPrimary}>
-                  <span>Join Free</span>
+                <Link to={token ? '/dashboard' : '/register'} className={styles.heroCtaPrimary}>
+                  <span>{token ? 'Go to Dashboard' : 'Join Free'}</span>
                   <i className="fas fa-arrow-right"></i>
                 </Link>
                 <a href="#how" className={styles.heroCtaSecondary}>
@@ -443,8 +453,8 @@ export default function Landing() {
             <p className={styles.ctaCopy}>
               Come find them — they’re already looking for you.
             </p>
-            <Link to="/register" className={styles.ctaButton}>
-              <span>Join Free</span>
+            <Link to={token ? '/dashboard' : '/register'} className={styles.ctaButton}>
+              <span>{token ? 'Go to Dashboard' : 'Join Free'}</span>
               <i className="fas fa-arrow-right"></i>
             </Link>
             <div className={styles.ctaBadges}>
@@ -479,8 +489,14 @@ export default function Landing() {
               <div className={styles.footerCol}>
                 <h4 className={styles.footerColTitle}>Platform</h4>
                 <ul>
-                  <li><Link to="/login">Sign In</Link></li>
-                  <li><Link to="/register">Create Account</Link></li>
+                  {token ? (
+                    <li><Link to="/dashboard">Go to Dashboard</Link></li>
+                  ) : (
+                    <>
+                      <li><Link to="/login">Sign In</Link></li>
+                      <li><Link to="/register">Create Account</Link></li>
+                    </>
+                  )}
                   <li><Link to="/quiz">Personality Quiz</Link></li>
                 </ul>
               </div>
@@ -493,7 +509,7 @@ export default function Landing() {
                   <li><Link to="/cookie-policy">Cookie Policy</Link></li>
                   <li><Link to="/privacy">Privacy Policy</Link></li>
                   <li><Link to="/terms">Terms of Service</Link></li>
-                  <li><a href="mailto:hello@hobbybuddy.app">Contact</a></li>
+                  <li><a href="https://github.com/Yassi0022/hobbybuddy/issues" target="_blank" rel="noreferrer">GitHub</a></li>
                 </ul>
               </div>
             </div>
@@ -506,8 +522,8 @@ export default function Landing() {
 
       {/* ── Mobile sticky CTA ── */}
       <div className={styles.mobileStickyCta}>
-        <Link to="/register" className={styles.mobileStickyCtaButton}>
-          Join Free <i className="fas fa-arrow-right"></i>
+        <Link to={token ? '/dashboard' : '/register'} className={styles.mobileStickyCtaButton}>
+          {token ? 'Go to Dashboard' : 'Join Free'} <i className="fas fa-arrow-right"></i>
         </Link>
       </div>
     </>

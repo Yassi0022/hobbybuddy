@@ -2,17 +2,7 @@ package com.example.demo.controller;
 
 import com.example.demo.model.InviteToken;
 import com.example.demo.model.User;
-import com.example.demo.repository.CommentRepository;
-import com.example.demo.repository.EventRepository;
-import com.example.demo.repository.InviteTokenRepository;
-import com.example.demo.repository.MatchRequestFeedbackRepository;
-import com.example.demo.repository.MatchRequestRepository;
-import com.example.demo.repository.MessageRepository;
-import com.example.demo.repository.PostLikeRepository;
-import com.example.demo.repository.PostRepository;
-import com.example.demo.repository.UserActivityRepository;
-import com.example.demo.repository.PasswordResetTokenRepository;
-import com.example.demo.repository.UserRepository;
+import com.example.demo.repository.*;
 import com.example.demo.security.JwtUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -50,8 +40,8 @@ class InviteReferralIT {
     @Autowired private PostLikeRepository postLikeRepository;
     @Autowired private PostRepository postRepository;
     @Autowired private MessageRepository messageRepository;
-    @Autowired private MatchRequestFeedbackRepository feedbackRepository;
     @Autowired private MatchRequestRepository matchRequestRepository;
+    @Autowired private MatchRequestFeedbackRepository feedbackRepository;
     @Autowired private EventRepository eventRepository;
     @Autowired private UserActivityRepository userActivityRepository;
 
@@ -68,10 +58,10 @@ class InviteReferralIT {
 
     @BeforeEach
     void setUp() {
-        // Clean up in FK-safe order (children first). The *IT suites share
-        // one H2 database, so rows left by earlier classes (match requests,
-        // posts, activities, ...) must go before users, or the user delete
-        // fails on a foreign-key constraint depending on class order.
+        // Clean up child tables first (FK-safe order). The *IT suites
+        // share one H2 database and execution order is not guaranteed:
+        // deleting users while another suite's match requests/posts/etc.
+        // still reference them fails setUp with an FK violation.
         commentRepository.deleteAll();
         postLikeRepository.deleteAll();
         postRepository.deleteAll();
@@ -126,7 +116,7 @@ class InviteReferralIT {
         String rawToken = om.readTree(result.getResponse().getContentAsString()).get("token").asText();
 
         // Register with the invite token
-        String registerJson = "{\"email\":\"invited@test.com\",\"password\":\"pass456\",\"inviteToken\":\"" + rawToken + "\"}";
+        String registerJson = "{\"email\":\"invited@test.com\",\"password\":\"password456\",\"name\":\"Invited\",\"inviteToken\":\"" + rawToken + "\"}";
         mockMvc.perform(post("/api/users")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(registerJson))
@@ -152,7 +142,7 @@ class InviteReferralIT {
         String rawInviteToken = om.readTree(result.getResponse().getContentAsString()).get("token").asText();
 
         // Register with invite
-        String registerJson = "{\"email\":\"invited@test.com\",\"password\":\"pass456\",\"inviteToken\":\"" + rawInviteToken + "\"}";
+        String registerJson = "{\"email\":\"invited@test.com\",\"password\":\"password456\",\"name\":\"Invited\",\"inviteToken\":\"" + rawInviteToken + "\"}";
         mockMvc.perform(post("/api/users")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(registerJson))
@@ -222,7 +212,7 @@ class InviteReferralIT {
     // 7. Register without invite token -> no referredBy
     @Test
     void registerWithoutInviteToken() throws Exception {
-        String registerJson = "{\"email\":\"solo@test.com\",\"password\":\"pass789\"}";
+        String registerJson = "{\"email\":\"solo@test.com\",\"password\":\"password789\",\"name\":\"Solo\"}";
         mockMvc.perform(post("/api/users")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(registerJson))
@@ -235,7 +225,7 @@ class InviteReferralIT {
     // 8. Register with invalid invite token -> ignored (no error, just no referral)
     @Test
     void registerWithInvalidInviteToken() throws Exception {
-        String registerJson = "{\"email\":\"badtoken@test.com\",\"password\":\"pass000\",\"inviteToken\":\"invalid-token-123\"}";
+        String registerJson = "{\"email\":\"badtoken@test.com\",\"password\":\"password000\",\"name\":\"Bad Token\",\"inviteToken\":\"invalid-token-123\"}";
         mockMvc.perform(post("/api/users")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(registerJson))
@@ -290,7 +280,7 @@ class InviteReferralIT {
                 .andReturn();
         String rawToken = om.readTree(result.getResponse().getContentAsString()).get("token").asText();
 
-        String registerJson = "{\"email\":\"invited@test.com\",\"password\":\"pass456\",\"inviteToken\":\"" + rawToken + "\"}";
+        String registerJson = "{\"email\":\"invited@test.com\",\"password\":\"password456\",\"name\":\"Invited\",\"inviteToken\":\"" + rawToken + "\"}";
         mockMvc.perform(post("/api/users")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(registerJson))

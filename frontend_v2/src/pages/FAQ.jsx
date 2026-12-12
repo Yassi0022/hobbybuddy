@@ -36,7 +36,7 @@ const FAQS = [
     category: 'Support',
     icon: 'fa-headset',
     question: 'How do I contact customer support?',
-    answer: 'You can reach us anytime at hello@hobbybuddy.com or by filling out our Contact Form. Our team responds within 24 hours.'
+    answer: 'Support email is coming soon — for now, reach us via GitHub (github.com/Yassi0022/hobbybuddy/issues) or see our Contact page.'
   }
 ];
 

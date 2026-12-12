@@ -75,6 +75,24 @@ export default function EventsPage() {
     }
   }, [authFetch, refetch]);
 
+  const handleLeaveEvent = useCallback(async (eventId) => {
+    try {
+      const res = await authFetch(`${API_BASE_URL}/api/events/${eventId}/join`, { method: 'DELETE' });
+      const contentType = res.headers?.get?.('content-type') || '';
+      if (res.ok && contentType.includes('application/json')) {
+        showToast('You left the event', 'success');
+        refetch();
+      } else if (res.ok) {
+        showToast('Could not leave the event — unexpected response from the server', 'error');
+      } else {
+        const err = await res.json().catch(() => ({}));
+        showToast(err.error || 'Could not leave the event', 'error');
+      }
+    } catch {
+      showToast('Could not leave the event — check your connection', 'error');
+    }
+  }, [authFetch, refetch]);
+
   const handleEventCreated = useCallback(() => {
     setShowCreateModal(false);
     refetch();
@@ -177,6 +195,7 @@ export default function EventsPage() {
                   key={event.id || `evt-${event.title}-${event.date || ''}`}
                   event={event}
                   onJoin={handleJoinEvent}
+                  onLeave={handleLeaveEvent}
                 />
               ))}
             </div>

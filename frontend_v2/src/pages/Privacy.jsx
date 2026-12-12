@@ -46,7 +46,7 @@ export default function Privacy() {
         <li><strong>Portability:</strong> Request that we transfer your data to another service.</li>
         <li><strong>Objection:</strong> Object to the processing of your data for specific purposes.</li>
       </ul>
-      <p style={{ fontSize: '1rem', lineHeight: 1.8, color: '#475569' }}>Contact: <strong>contact@hobbybuddy.app</strong></p>
+      <p style={{ fontSize: '1rem', lineHeight: 1.8, color: '#475569' }}>Contact: support email coming soon — reach us via <a href="https://github.com/Yassi0022/hobbybuddy/issues" target="_blank" rel="noreferrer" style={{ color: '#c2410c', fontWeight: 600 }}>GitHub</a>.</p>
 
       <h2 style={{ fontSize: '1.25rem', fontWeight: 700, color: '#0F172A', marginTop: '2.5rem', borderLeft: '4px solid #FF6B35', paddingLeft: '12px' }}>7. Data Retention</h2>
       <p style={{ fontSize: '1rem', lineHeight: 1.8, color: '#475569' }}>Your data is retained as long as your account is active. Upon deletion request, all data is permanently deleted within 30 days.</p>

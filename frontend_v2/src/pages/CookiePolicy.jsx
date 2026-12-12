@@ -102,7 +102,7 @@ export default function CookiePolicy() {
               5. Questions?
             </h2>
             <p>
-              If you have any questions regarding our cookie and privacy policies, reach out to us at <a href="mailto:privacy@hobbybuddy.app" style={{ color: '#c2410c', fontWeight: 600 }}>privacy@hobbybuddy.app</a> or visit our <Link to="/contact" style={{ color: '#c2410c', fontWeight: 600 }}>Contact page</Link>.
+              If you have any questions regarding our cookie and privacy policies, reach out via <a href="https://github.com/Yassi0022/hobbybuddy/issues" target="_blank" rel="noreferrer" style={{ color: '#c2410c', fontWeight: 600 }}>GitHub</a> (support email coming soon) or visit our <Link to="/contact" style={{ color: '#c2410c', fontWeight: 600 }}>Contact page</Link>.
             </p>
           </div>
         </div>

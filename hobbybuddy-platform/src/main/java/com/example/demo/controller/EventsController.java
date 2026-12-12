@@ -26,6 +26,7 @@ import java.util.*;
  * GET    /api/events          → paginated event listing (internal + external)
  * POST   /api/events          → create a new event
  * POST   /api/events/{id}/join → join an event
+ * DELETE /api/events/{id}/join → leave an event (own participation only)
  * DELETE /api/events/{id}     → delete an event (creator only)
  *
  * Query params for listing:
@@ -270,6 +271,36 @@ public class EventsController {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(Map.of("error", "Failed to join event"));
         }
+    }
+
+    // ── Leave event (own participation only) ─────────────────────────
+
+    @DeleteMapping("/{id}/join")
+    public ResponseEntity<?> leaveEvent(@PathVariable Long id, Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()
+                || "anonymousUser".equals(authentication.getPrincipal())) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Authentication required"));
+        }
+
+        Event event = eventRepository.findById(id).orElse(null);
+        if (event == null) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Event not found"));
+        }
+        User user = userRepository.findByEmail(authentication.getName()).orElse(null);
+        if (user == null) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "User not found"));
+        }
+
+        boolean removed = event.getParticipants() != null
+                && event.getParticipants().removeIf(p -> p.getId().equals(user.getId()));
+        if (!removed) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(Map.of("error", "You have not joined this event", "joined", false));
+        }
+
+        eventRepository.save(event);
+        logger.info("[Events] User {} left event {}", user.getId(), id);
+        return ResponseEntity.ok(Map.of("message", "Left event", "joined", false));
     }
 
     // ── Delete event (creator only) ──────────────────────────────────

@@ -1,5 +1,33 @@
 # Deploy Log — HobbyBuddy
 
+> **Correction — 2026-12-12 (supersedes conflicting claims below).**
+> This document is a historical record from September 2026 and several
+> statements in it are no longer true:
+>
+> - **Email verification is OFF in production**
+>   (`APP_EMAIL_VERIFICATION_REQUIRED=false`), contrary to the
+>   "verification restored / required=true" claims below. Gmail SMTP is
+>   configured on Render, but end-to-end delivery was still being
+>   verified as of 2026-12-12. Do not enable verification until SMTP
+>   delivery is proven and the owner decides.
+> - **Auto-deploy is not reliable.** Render and Vercel webhooks have
+>   missed merge pushes several times (2026-12-11/12) and manual
+>   redeploys were needed. Always verify the live bundle/deploy commit
+>   after a merge; never assume a push deployed itself.
+> - **Database:** TiDB Cloud Starter (free) in AWS Frankfurt
+>   (eu-central-1), cluster `hobbybuddy-eu`, since 2026-12-12. The
+>   earlier Tokyo (ap-northeast-1) cluster was deleted the same day
+>   after a verified copy. Aiven is retired from this stack (its free
+>   MySQL tier ends 2026-12-21).
+> - **Matching scores are internal-only.** Users must never see match
+>   numbers or percentages anywhere in the UI; ranking uses scores
+>   server-side and the UI shows qualitative reasons (shared hobbies,
+>   vibe words).
+> - **Stack:** Java 21 / Spring Boot 3, React 19 / Vite, frontend on
+>   Vercel (`hobbybuddy.vercel.app`, no custom domain), backend +
+>   matching engine on Render free tier (Frankfurt).
+
+
 Status: DEPLOYING (post-commit 532930b; deploy timestamp 2026-09-14 10:15 CET; authorization exception preserved; full automation authorized for docs/code only).
 
 --- Commit Details ---

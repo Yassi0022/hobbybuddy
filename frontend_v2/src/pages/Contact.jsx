@@ -9,12 +9,12 @@ export default function Contact() {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    setSubmitting(true);
-    setTimeout(() => {
-      setSubmitting(false);
-      setSubmitted(true);
-      showToast('Message sent! We will get back to you shortly.', 'success');
-    }, 700);
+    // No support inbox exists yet, so the form must not pretend a
+    // message was sent. Send people to GitHub, where it will be seen.
+    setSubmitting(false);
+    setSubmitted(false);
+    showToast('Support email coming soon — opening GitHub so your message reaches us', 'info');
+    window.open('https://github.com/Yassi0022/hobbybuddy/issues', '_blank', 'noopener');
   };
 
   return (
@@ -64,7 +64,7 @@ export default function Contact() {
             We'd love to hear from you
           </h1>
           <p style={{ fontSize: '1.1rem', color: 'var(--color-text-muted, #64748b)', maxWidth: '540px', margin: '0 auto', lineHeight: 1.6 }}>
-            Have a question, feedback, or a suggestion to improve HobbyBuddy? Send us a message and we'll reply within 24 hours.
+            Have a question, feedback, or a suggestion to improve HobbyBuddy? Support email is coming soon — for now, reach us via GitHub.
           </p>
         </header>
 
@@ -102,8 +102,8 @@ export default function Contact() {
                   <i className="fas fa-envelope"></i>
                 </div>
                 <div>
-                  <div style={{ fontSize: '0.82rem', fontWeight: 600, color: '#94a3b8', textTransform: 'uppercase' }}>Email Us</div>
-                  <div style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--color-ink, #1a1a2e)' }}>hello@hobbybuddy.com</div>
+                  <div style={{ fontSize: '0.82rem', fontWeight: 600, color: '#94a3b8', textTransform: 'uppercase' }}>Reach Us</div>
+                  <div style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--color-ink, #1a1a2e)' }}><a href="https://github.com/Yassi0022/hobbybuddy/issues" target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>GitHub issues</a> (support email coming soon)</div>
                 </div>
               </div>
 
@@ -124,7 +124,7 @@ export default function Contact() {
                 </div>
                 <div>
                   <div style={{ fontSize: '0.82rem', fontWeight: 600, color: '#94a3b8', textTransform: 'uppercase' }}>Response Time</div>
-                  <div style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--color-ink, #1a1a2e)' }}>Under 24 hours (Mon - Sun)</div>
+                  <div style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--color-ink, #1a1a2e)' }}>As soon as we can</div>
                 </div>
               </div>
 
