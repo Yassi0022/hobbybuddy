@@ -12,7 +12,7 @@ import java.util.Optional;
 public interface MatchRequestRepository extends JpaRepository<MatchRequest, Long> {
 
     /** Find a specific pending request between two users (either direction). */
-    @Query("SELECT mr FROM MatchRequest mr WHERE mr.requester = :a AND mr.candidate = :b AND mr.status = com.example.demo.model.MatchRequest.Status.PENDING")
+    @Query("SELECT mr FROM MatchRequest mr WHERE ((mr.requester = :a AND mr.candidate = :b) OR (mr.requester = :b AND mr.candidate = :a)) AND mr.status = com.example.demo.model.MatchRequest.Status.PENDING")
     Optional<MatchRequest> findPendingBetween(@Param("a") User a, @Param("b") User b);
 
     /**
