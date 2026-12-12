@@ -62,6 +62,7 @@ export default function MessagesPage() {
   // on screen forever. A connect that doesn't complete within
   // WS_CONNECT_TIMEOUT_MS is treated as failed and offers a retry.
   const [wsStatus, setWsStatus] = useState('idle');
+  const [attaching, setAttaching] = useState(false);
   const wsTimeoutRef = useRef(null);
 
   // Inbox state
@@ -380,9 +381,10 @@ export default function MessagesPage() {
   };
 
   // ── Send an attachment (image or PDF, max 5 MB) ──
-  // NOTE: the backend returns 501 until Cloudinary storage is configured —
-  // the file is validated locally first, then the server validates it again.
-  // No file is ever "pretend-uploaded": on 501 the user is told plainly.
+  // The backend uploads the file to Cloudinary and returns the saved
+  // IMAGE/FILE message. The file is validated locally first, then the
+  // server validates it again. No file is ever "pretend-uploaded": on
+  // 501 (storage not configured) the user is told plainly.
   const handleFileSelect = async (event) => {
     const file = event.target.files?.[0];
     event.target.value = '';
@@ -398,6 +400,7 @@ export default function MessagesPage() {
     const formData = new FormData();
     formData.append('file', file);
     formData.append('receiverId', String(parseInt(buddyId)));
+    setAttaching(true);
     try {
       const res = await authFetch(`${API_BASE_URL}/api/messages/attachment`, {
         method: 'POST',
@@ -418,6 +421,8 @@ export default function MessagesPage() {
       }
     } catch {
       showToast('Couldn’t send the file — check your connection', 'error');
+    } finally {
+      setAttaching(false);
     }
   };
 
@@ -707,11 +712,12 @@ export default function MessagesPage() {
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
+                    disabled={attaching}
                     aria-label="Attach an image or PDF (max 5 MB)"
                     title="Attach an image or PDF (max 5 MB)"
-                    style={{ background: 'transparent', border: 'none', cursor: 'pointer', fontSize: '1.05rem', padding: '4px 6px' }}
+                    style={{ background: 'transparent', border: 'none', cursor: attaching ? 'wait' : 'pointer', fontSize: '1.05rem', padding: '4px 6px', opacity: attaching ? 0.5 : 1 }}
                   >
-                    📎
+                    {attaching ? '⏳' : '📎'}
                   </button>
                   <input
                     type="text"
