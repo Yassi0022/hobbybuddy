@@ -116,7 +116,7 @@ class InviteReferralIT {
         String rawToken = om.readTree(result.getResponse().getContentAsString()).get("token").asText();
 
         // Register with the invite token
-        String registerJson = "{\"email\":\"invited@test.com\",\"password\":\"pass456\",\"inviteToken\":\"" + rawToken + "\"}";
+        String registerJson = "{\"email\":\"invited@test.com\",\"password\":\"password456\",\"name\":\"Invited\",\"inviteToken\":\"" + rawToken + "\"}";
         mockMvc.perform(post("/api/users")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(registerJson))
@@ -142,7 +142,7 @@ class InviteReferralIT {
         String rawInviteToken = om.readTree(result.getResponse().getContentAsString()).get("token").asText();
 
         // Register with invite
-        String registerJson = "{\"email\":\"invited@test.com\",\"password\":\"pass456\",\"inviteToken\":\"" + rawInviteToken + "\"}";
+        String registerJson = "{\"email\":\"invited@test.com\",\"password\":\"password456\",\"name\":\"Invited\",\"inviteToken\":\"" + rawInviteToken + "\"}";
         mockMvc.perform(post("/api/users")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(registerJson))
@@ -212,7 +212,7 @@ class InviteReferralIT {
     // 7. Register without invite token -> no referredBy
     @Test
     void registerWithoutInviteToken() throws Exception {
-        String registerJson = "{\"email\":\"solo@test.com\",\"password\":\"pass789\"}";
+        String registerJson = "{\"email\":\"solo@test.com\",\"password\":\"password789\",\"name\":\"Solo\"}";
         mockMvc.perform(post("/api/users")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(registerJson))
@@ -225,7 +225,7 @@ class InviteReferralIT {
     // 8. Register with invalid invite token -> ignored (no error, just no referral)
     @Test
     void registerWithInvalidInviteToken() throws Exception {
-        String registerJson = "{\"email\":\"badtoken@test.com\",\"password\":\"pass000\",\"inviteToken\":\"invalid-token-123\"}";
+        String registerJson = "{\"email\":\"badtoken@test.com\",\"password\":\"password000\",\"name\":\"Bad Token\",\"inviteToken\":\"invalid-token-123\"}";
         mockMvc.perform(post("/api/users")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(registerJson))
@@ -280,7 +280,7 @@ class InviteReferralIT {
                 .andReturn();
         String rawToken = om.readTree(result.getResponse().getContentAsString()).get("token").asText();
 
-        String registerJson = "{\"email\":\"invited@test.com\",\"password\":\"pass456\",\"inviteToken\":\"" + rawToken + "\"}";
+        String registerJson = "{\"email\":\"invited@test.com\",\"password\":\"password456\",\"name\":\"Invited\",\"inviteToken\":\"" + rawToken + "\"}";
         mockMvc.perform(post("/api/users")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(registerJson))
