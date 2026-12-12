@@ -40,6 +40,7 @@ import java.util.concurrent.TimeUnit;
  *   <li>{@code POST /api/events} and {@code /api/events/**} — 20 per 15 min per IP</li>
  *   <li>{@code POST /api/posts} and {@code /api/posts/**} (incl. likes, comments) — 60 per 15 min per IP</li>
  *   <li>{@code POST /api/invites} — 10 per 15 min per IP</li>
+ *   <li>{@code POST /api/photos} — 30 per 15 min per IP (profile photo uploads)</li>
  * </ul>
  * Write endpoints only: GETs are left unthrottled (they are cheap reads
  * and already require auth where they matter).
@@ -127,6 +128,10 @@ public class RateLimitFilter extends OncePerRequestFilter {
     /** Invite generation: 10 per 15 min per IP (the *IT suite makes 6). */
     private static final int INVITE_MAX_REQUESTS = 10;
     private static final long INVITE_WINDOW_MS = TimeUnit.MINUTES.toMillis(15);
+
+    /** Profile photo uploads: 30 per 15 min per IP (storage-abuse guard). */
+    private static final int PHOTO_MAX_REQUESTS = 30;
+    private static final long PHOTO_WINDOW_MS = TimeUnit.MINUTES.toMillis(15);
 
     /**
      * Hard cap on tracked buckets. The map used to grow forever (one entry
@@ -274,6 +279,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
         }
         if ("/api/invites".equals(path)) {
             return new RateLimitPolicy("invite", "invite generation", INVITE_MAX_REQUESTS, INVITE_WINDOW_MS);
+        }
+        if (path.startsWith("/api/photos")) {
+            return new RateLimitPolicy("photo", "photo upload", PHOTO_MAX_REQUESTS, PHOTO_WINDOW_MS);
         }
         return null;
     }
