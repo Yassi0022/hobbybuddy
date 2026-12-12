@@ -26,6 +26,14 @@
 > - **Stack:** Java 21 / Spring Boot 3, React 19 / Vite, frontend on
 >   Vercel (`hobbybuddy.vercel.app`, no custom domain), backend +
 >   matching engine on Render free tier (Frankfurt).
+> - **Deployment model (corrects §1 below):** the backend is a Docker
+>   service (`hobbybuddy-platform/Dockerfile`, rootDir
+>   `hobbybuddy-platform`) and is API-only — `GET /` returns 404; it
+>   does not serve the SPA. The matching engine is a Python-runtime
+>   service (rootDir `matching-engine`, uvicorn on `$PORT`), not
+>   Docker. `render.yaml` was aligned to this live configuration on
+>   2026-12-12; before that it declared a Java runtime with a
+>   frontend-copy build that production never used.
 
 
 **Date:** 2026-06-08
