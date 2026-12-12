@@ -2,10 +2,13 @@ package com.example.demo.controller;
 
 import com.example.demo.dto.SendMessageRequest;
 import com.example.demo.model.Message;
+import com.example.demo.model.PhotoInfo;
 import com.example.demo.model.User;
 import com.example.demo.repository.MessageRepository;
 import com.example.demo.repository.UserRepository;
 import com.example.demo.repository.MatchRequestRepository;
+import com.example.demo.service.CloudinaryNotConfiguredException;
+import com.example.demo.service.CloudinaryService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,6 +21,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import jakarta.validation.Valid;
 
+import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -41,6 +45,9 @@ public class MessageController {
 
     @Autowired
     private SimpMessagingTemplate messagingTemplate;
+
+    @Autowired
+    private CloudinaryService cloudinaryService;
 
     /**
      * Get conversation between two users.
@@ -186,13 +193,15 @@ public class MessageController {
     /**
      * Upload an attachment for a chat message.
      *
-     * HONEST 501: the upload itself is NOT implemented yet. CloudinaryServiceImpl
-     * is still a stub (it throws UnsupportedOperationException) and no Cloudinary
-     * credentials are configured, so pretending to store the file would be a lie.
-     * All validation still runs first (auth, confirmed match, file type/size),
-     * so the endpoint fails with 400/401/403 exactly as the real one will —
-     * and returns 501 only when the upload would actually happen.
-     * The client shows "Attachments aren't set up yet" and sends nothing.
+     * Validation first (auth, confirmed match, file type/size — unchanged),
+     * then the file is uploaded to Cloudinary and persisted as an
+     * IMAGE/FILE message carrying the attachment URL; the saved message is
+     * broadcast to the receiver and returned to the sender.
+     *
+     * Honest failures: when Cloudinary credentials are not configured the
+     * upload throws CloudinaryNotConfiguredException and this returns 501
+     * ("Attachments are not set up yet") — no message is saved and nothing
+     * is pretend-uploaded. A storage-provider failure returns 502.
      */
     @PostMapping("/attachment")
     public ResponseEntity<?> uploadAttachment(
@@ -223,14 +232,43 @@ public class MessageController {
             return ResponseEntity.badRequest().body(Map.of("error", "File too large — max 5 MB"));
         }
         String contentType = file.getContentType();
-        boolean allowed = contentType != null
-                && (contentType.startsWith("image/") || contentType.equals("application/pdf"));
+        boolean isImage = contentType != null && contentType.startsWith("image/");
+        boolean allowed = isImage || "application/pdf".equals(contentType);
         if (!allowed) {
             return ResponseEntity.badRequest()
                     .body(Map.of("error", "Only images and PDF files are allowed"));
         }
-        return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED).body(Map.of(
-                "error", "Attachments are not configured yet — Cloudinary storage is not set up. No file was saved."));
+
+        PhotoInfo uploaded;
+        try {
+            uploaded = cloudinaryService.upload(
+                    file, currentUser.getId(),
+                    "hobbybuddy/users/" + currentUser.getId() + "/chat");
+        } catch (CloudinaryNotConfiguredException e) {
+            return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED).body(Map.of(
+                    "error", "Attachments are not configured yet — photo storage is not set up. No file was saved."));
+        } catch (IOException e) {
+            logger.warn("[Messages] Attachment upload failed for user {}: {}",
+                    currentUser.getId(), e.getClass().getSimpleName());
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(Map.of(
+                    "error", "Photo storage rejected the upload — please try again."));
+        }
+
+        Message message = new Message();
+        message.setSenderId(currentUser.getId());
+        message.setReceiverId(receiverId);
+        message.setContent("");
+        message.setTimestamp(LocalDateTime.now());
+        message.setMessageType(isImage ? "IMAGE" : "FILE");
+        message.setAttachmentUrl(uploaded.getUrl());
+        message.setAttachmentName(file.getOriginalFilename());
+        message.setAttachmentContentType(contentType);
+        message.setAttachmentSize(file.getSize());
+        message.setReadAt(null);
+
+        Message savedMessage = messageRepository.save(message);
+        messagingTemplate.convertAndSend("/topic/chat/" + receiverId, savedMessage);
+        return ResponseEntity.ok(savedMessage);
     }
 
     /**
