@@ -22,7 +22,7 @@ export default function AuthLayout({ children, cta = <Link to="/login" className
           <Link to="/" className="logo">
             <i className="fas fa-users"></i><span>HobbyBuddy</span>
           </Link>
-          {cta && <ul className="nav-menu"><li>{cta}</li></ul>}
+          {cta && <ul className="nav-menu auth-nav-menu"><li>{cta}</li></ul>}
         </div>
       </nav>
 

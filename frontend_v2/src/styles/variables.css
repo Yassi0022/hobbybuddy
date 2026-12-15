@@ -90,6 +90,13 @@
     -webkit-tap-highlight-color: transparent;
 }
 
+/* Decorative rotated/oversized elements (landing marquee, orbs) must
+   never widen the page on mobile — clip horizontal overflow at the
+   root. `clip` (unlike `hidden`) doesn't break position: sticky. */
+html, body {
+    overflow-x: clip;
+}
+
 body {
     font-family: var(--font-body);
     background: #faf9f6 !important; /* Unified warm cream/white background */
