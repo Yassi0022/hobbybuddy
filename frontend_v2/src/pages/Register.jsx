@@ -150,10 +150,6 @@ export default function Register() {
     }
   };
 
-  const fieldErrorStyle = {
-    display: 'block', fontSize: '0.78rem', color: '#dc2626', marginTop: 4, fontWeight: 500,
-  };
-
   // ── Post-registration: prompt to verify email ──
   if (registered) {
     return (
@@ -169,14 +165,9 @@ export default function Register() {
           </p>
 
           {/* Next steps guidance */}
-          <div style={{
-            background: '#f8fafc', border: '1px solid var(--color-border)',
-            borderRadius: 12, padding: '16px 20px', marginBottom: '20px', textAlign: 'left',
-          }}>
-            <p style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--color-text-main)', marginBottom: '8px' }}>
-              What to do next:
-            </p>
-            <ol style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)', paddingLeft: '16px', margin: 0, lineHeight: 1.8 }}>
+          <div className="auth-next-steps">
+            <p className="auth-next-steps-title">What to do next:</p>
+            <ol>
               <li>Open the verification email and click the link</li>
               <li>Sign in, take your vibe quiz and start meeting locals</li>
             </ol>
@@ -226,25 +217,16 @@ export default function Register() {
     <AuthLayout>
       <div className="auth-card">
         <div className="auth-icon"><i className="fas fa-user-astronaut"></i></div>
-        <h1 className="auth-title">Find your people</h1>
+        <div className="auth-eyebrow"><span>Free to join</span></div>
+        <h1 className="auth-title">Find your <span className="auth-title-accent">people</span></h1>
         <p className="auth-subtitle">Create your free profile, take the vibe quiz, and start meeting locals who get you.</p>
 
         {/* Progress steps */}
-        <div style={{ display: 'flex', justifyContent: 'center', gap: '6px', marginBottom: '28px' }}>
+        <div className="auth-steps">
           {['Create account', 'Take the quiz', 'Meet your people'].map((label, i) => (
-            <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}>
-              <div style={{
-                width: '28px', height: '28px', borderRadius: '50%',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                fontSize: '0.7rem', fontWeight: 800,
-                background: i === 0 ? 'var(--color-primary)' : 'var(--color-border)',
-                color: i === 0 ? 'white' : 'var(--color-text-muted)',
-              }}>
-                {i + 1}
-              </div>
-              <span style={{ fontSize: '0.65rem', color: i === 0 ? 'var(--color-text-main)' : 'var(--color-text-muted)', fontWeight: 600 }}>
-                {label}
-              </span>
+            <div key={i} className={`auth-step${i === 0 ? ' is-current' : ''}`}>
+              <div className="auth-step-dot">{i + 1}</div>
+              <span className="auth-step-label">{label}</span>
             </div>
           ))}
         </div>
@@ -258,8 +240,8 @@ export default function Register() {
               aria-invalid={!!fieldErrors.name}
               aria-describedby={fieldErrors.name ? 'reg-name-error' : undefined}
             />
-            {fieldErrors.name && <span id="reg-name-error" role="alert" style={fieldErrorStyle}>{fieldErrors.name}</span>}
-            {!fieldErrors.name && name.trim() && <span style={{ fontSize: '0.72rem', color: '#16a34a', marginTop: 4, fontWeight: 500 }}>✓ Looks good</span>}
+            {fieldErrors.name && <span id="reg-name-error" role="alert" className="field-error">{fieldErrors.name}</span>}
+            {!fieldErrors.name && name.trim() && <span className="field-ok">✓ Looks good</span>}
           </div>
           <div className="form-group">
             <label htmlFor="reg-email"><i className="fas fa-envelope"></i> Email</label>
@@ -269,8 +251,8 @@ export default function Register() {
               aria-invalid={!!fieldErrors.email}
               aria-describedby={fieldErrors.email ? 'reg-email-error' : undefined}
             />
-            {fieldErrors.email && <span id="reg-email-error" role="alert" style={fieldErrorStyle}>{fieldErrors.email}</span>}
-            {!fieldErrors.email && email && !validateEmail(email) && <span style={{ fontSize: '0.72rem', color: '#16a34a', marginTop: 4, fontWeight: 500 }}>✓ Valid email</span>}
+            {fieldErrors.email && <span id="reg-email-error" role="alert" className="field-error">{fieldErrors.email}</span>}
+            {!fieldErrors.email && email && !validateEmail(email) && <span className="field-ok">✓ Valid email</span>}
           </div>
           <div className="form-group">
             <label htmlFor="reg-password"><i className="fas fa-lock"></i> Password</label>
@@ -280,20 +262,16 @@ export default function Register() {
               aria-invalid={!!fieldErrors.password}
               aria-describedby={fieldErrors.password ? 'reg-password-error' : undefined}
             />
-            {fieldErrors.password && <span id="reg-password-error" role="alert" style={fieldErrorStyle}>{fieldErrors.password}</span>}
+            {fieldErrors.password && <span id="reg-password-error" role="alert" className="field-error">{fieldErrors.password}</span>}
             {/* Password strength meter */}
             {password.length > 0 && !fieldErrors.password && (
-              <div style={{ marginTop: 6 }}>
-                <div style={{ display: 'flex', gap: 4, marginBottom: 3 }}>
+              <div className="password-strength">
+                <div className="password-strength-bars">
                   {[1, 2, 3].map(i => (
-                    <div key={i} style={{
-                      flex: 1, height: 3, borderRadius: 2,
-                      background: i <= strength.score ? strength.color : '#e5e7eb',
-                      transition: 'background 0.2s',
-                    }} />
+                    <span key={i} style={i <= strength.score ? { background: strength.color } : undefined} />
                   ))}
                 </div>
-                <span style={{ fontSize: '0.72rem', color: strength.color, fontWeight: 600 }}>
+                <span className="password-strength-label" style={{ color: strength.color }}>
                   {strength.label}
                 </span>
               </div>
@@ -313,29 +291,9 @@ export default function Register() {
             {loading ? <><i className="fas fa-spinner fa-spin"></i> Creating your account...</> : <>Create my free account <i className="fas fa-arrow-right"></i></>}
           </button>
 
-          <div style={{ textAlign: 'center', marginTop: '16px' }}>
-            <Link
-              to="/quiz"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px',
-                width: '100%',
-                padding: '12px',
-                borderRadius: '12px',
-                border: '1px solid rgba(194, 65, 12, 0.3)',
-                background: 'rgba(194, 65, 12, 0.05)',
-                color: 'var(--color-primary, #c2410c)',
-                fontWeight: 700,
-                fontSize: '0.92rem',
-                textDecoration: 'none',
-                transition: 'all 0.2s ease',
-              }}
-            >
-              <i className="fas fa-sparkles"></i> Take Quiz First (No Registration Needed)
-            </Link>
-          </div>
+          <Link to="/quiz" className="auth-quiz-link">
+            <i className="fas fa-sparkles"></i> Take Quiz First (No Registration Needed)
+          </Link>
         </form>
         <div className="auth-footer">Already have an account? <Link to="/login">Sign in</Link></div>
       </div>
