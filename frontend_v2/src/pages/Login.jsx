@@ -81,8 +81,9 @@ export default function Login() {
     <AuthLayout cta={<Link to="/register" className="cta-button">Join Now</Link>}>
       <div className="auth-card">
         <div className="auth-icon"><i className="fas fa-sign-in-alt"></i></div>
-        <h1 className="auth-title">Welcome back</h1>
-        <p className="auth-subtitle">Sign in to find your next real friendship</p>
+        <div className="auth-eyebrow"><span>Friendships start here</span></div>
+        <h1 className="auth-title">Welcome <span className="auth-title-accent">back</span></h1>
+        <p className="auth-subtitle">Sign in to find your next real friendship — your people are waiting.</p>
         <form onSubmit={handleSubmit} noValidate>
           <div className="form-group">
             <label htmlFor="login-email"><i className="fas fa-envelope"></i> Email</label>
@@ -94,11 +95,11 @@ export default function Login() {
               aria-invalid={!!fieldErrors.email}
               aria-describedby={fieldErrors.email ? 'login-email-error' : undefined}
             />
-            {fieldErrors.email && <span id="login-email-error" role="alert" style={{ fontSize: '0.78rem', color: '#dc2626', marginTop: 4, fontWeight: 500, display: 'block' }}>{fieldErrors.email}</span>}
+            {fieldErrors.email && <span id="login-email-error" role="alert" className="field-error">{fieldErrors.email}</span>}
           </div>
           <div className="form-group">
             <label htmlFor="login-password"><i className="fas fa-lock"></i> Password</label>
-            <div style={{ position: 'relative' }}>
+            <div className="password-field">
               <input
                 type={showPassword ? 'text' : 'password'}
                 id="login-password" placeholder="Your password"
@@ -107,27 +108,22 @@ export default function Login() {
                 value={password} onChange={(e) => { setPassword(e.target.value); setFieldErrors((p) => ({ ...p, password: undefined })); }}
                 aria-invalid={!!fieldErrors.password}
                 aria-describedby={fieldErrors.password ? 'login-password-error' : undefined}
-                style={{ paddingRight: 44 }}
               />
-              {fieldErrors.password && <span id="login-password-error" role="alert" style={{ fontSize: '0.78rem', color: '#dc2626', marginTop: 4, fontWeight: 500, display: 'block' }}>{fieldErrors.password}</span>}
+              {fieldErrors.password && <span id="login-password-error" role="alert" className="field-error">{fieldErrors.password}</span>}
               <button
                 type="button"
                 onClick={() => setShowPassword(v => !v)}
                 tabIndex={-1}
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
-                style={{
-                  position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)',
-                  background: 'none', border: 'none', cursor: 'pointer',
-                  color: 'var(--color-text-muted)', fontSize: '0.9rem', padding: 4,
-                }}
+                className="password-toggle"
               >
                 <i className={`fas ${showPassword ? 'fa-eye-slash' : 'fa-eye'}`}></i>
               </button>
             </div>
           </div>
 
-          <div style={{ textAlign: 'right', marginBottom: '12px' }}>
-            <Link to="/forgot-password" style={{ fontSize: '0.82rem', color: 'var(--color-primary)', fontWeight: 600, textDecoration: 'none' }}>
+          <div className="auth-forgot-row">
+            <Link to="/forgot-password">
               Forgot password?
             </Link>
           </div>
@@ -201,7 +197,7 @@ export default function Login() {
             {loading ? <><i className="fas fa-spinner fa-spin"></i> Signing in...</> : <><i className="fas fa-sign-in-alt"></i> Sign In Now</>}
           </button>
         </form>
-        <div className="auth-footer" style={{ paddingTop: '20px' }}>Don't have an account yet? <Link to="/register">Join now</Link></div>
+        <div className="auth-footer">Don't have an account yet? <Link to="/register">Join now</Link></div>
       </div>
     </AuthLayout>
   );
