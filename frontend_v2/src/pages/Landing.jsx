@@ -66,6 +66,7 @@ export default function Landing() {
   const { token } = useAuth();
   const [searchParams] = useSearchParams();
   const [scrolled, setScrolled] = useState(false);
+  const [showStickyCta, setShowStickyCta] = useState(false);
   const [visibleSections, setVisibleSections] = useState(new Set());
   const [vibePick, setVibePick] = useState(null);
   const sectionRefs = useRef([]);
@@ -78,7 +79,12 @@ export default function Landing() {
 
   /* ── Navbar scroll state ── */
   useEffect(() => {
-    const handleScroll = () => setScrolled(window.scrollY > 60);
+    const handleScroll = () => {
+      setScrolled(window.scrollY > 60);
+      // Sticky CTA only after the hero (and its own CTA) has scrolled
+      // away — otherwise mobile shows the same button twice at once.
+      setShowStickyCta(window.scrollY > Math.min(720, window.innerHeight * 0.8));
+    };
     handleScroll();
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
@@ -521,8 +527,8 @@ export default function Landing() {
       </main>
 
       {/* ── Mobile sticky CTA ── */}
-      <div className={styles.mobileStickyCta}>
-        <Link to={token ? '/dashboard' : '/register'} className={styles.mobileStickyCtaButton}>
+      <div className={showStickyCta ? `${styles.mobileStickyCta} ${styles.mobileStickyCtaVisible}` : styles.mobileStickyCta}>
+        <Link to={token ? '/dashboard' : '/register'} className={styles.mobileStickyCtaButton} tabIndex={showStickyCta ? 0 : -1}>
           {token ? 'Go to Dashboard' : 'Join Free'} <i className="fas fa-arrow-right"></i>
         </Link>
       </div>
