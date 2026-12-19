@@ -172,7 +172,7 @@ export default function Quiz() {
             ))}
           </div>
 
-          <div className="auth-icon" style={{ background: 'linear-gradient(135deg, #c2410c, #f43f5e)', marginBottom: '24px' }}><i className="fas fa-sparkles"></i></div>
+          <div className="auth-icon" style={{ background: 'linear-gradient(135deg, #c2410c, #f43f5e)', marginBottom: '24px' }}><i className="fas fa-wand-magic-sparkles"></i></div>
           <h1 style={{ fontSize: '2.2rem', marginBottom: '12px' }}>Discover your vibe</h1>
           <p style={{ fontSize: '1.05rem', color: 'var(--color-text-muted)', marginBottom: '8px', maxWidth: '420px' }}>
             Answer 20 quick questions and we'll reveal your unique vibe archetype — then match you with people who get you.
@@ -368,7 +368,7 @@ export default function Quiz() {
                   cursor: isReady && !submitting ? 'pointer' : 'not-allowed',
                 }}
               >
-                {submitting ? <>Saving your vibe…</> : isReady ? <>Reveal my vibe <i className="fas fa-sparkles" style={{ marginLeft: 6 }}></i></> : <>Pick at least 3 to continue <i className="fas fa-arrow-down" style={{ marginLeft: 6 }}></i></>}
+                {submitting ? <>Saving your vibe…</> : isReady ? <>Reveal my vibe <i className="fas fa-wand-magic-sparkles" style={{ marginLeft: 6 }}></i></> : <>Pick at least 3 to continue <i className="fas fa-arrow-down" style={{ marginLeft: 6 }}></i></>}
               </button>
             </div>
           </div>

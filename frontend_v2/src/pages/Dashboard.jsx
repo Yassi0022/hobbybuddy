@@ -30,6 +30,8 @@ export default function Dashboard() {
   const [likingIds, setLikingIds] = useState(() => new Set());
   const [userName, setUserName] = useState('');
   const [userArchetype, setUserArchetype] = useState('');
+  const [people, setPeople] = useState([]);
+  const [composerText, setComposerText] = useState('');
   // Onboarding banner: shown until the user completes or skips the 3-step
   // onboarding (/welcome-tour). Never blocks existing users.
   const [showOnboarding, setShowOnboarding] = useState(
@@ -131,12 +133,16 @@ export default function Dashboard() {
       fetchCurrentUser();
       loadFeed();
       fetchConfirmedMatches();
+      authFetch(`${API_BASE_URL}/api/discover?limit=8`)
+        .then(r => (r.ok ? r.json() : null))
+        .then(d => setPeople(d?.people || []))
+        .catch(() => setPeople([]));
     }, 0);
     return () => clearTimeout(timer);
-  }, [token, navigate, fetchCurrentUser, loadFeed, fetchConfirmedMatches]);
+  }, [token, navigate, fetchCurrentUser, loadFeed, fetchConfirmedMatches, authFetch]);
 
   const handlePublishPost = async () => {
-    const content = postContentRef.current?.value?.trim();
+    const content = (composerText || postContentRef.current?.value || '').trim();
     if (!content) { showToast('Write something first!', 'error'); return; }
     try {
       const res = await authFetch(`${API_BASE_URL}/api/posts`, {
@@ -145,7 +151,8 @@ export default function Dashboard() {
       });
       if (res.ok) {
         const newPost = await res.json();
-        postContentRef.current.value = '';
+        if (postContentRef.current) postContentRef.current.value = '';
+        setComposerText('');
         setPosts(prev => [newPost, ...prev]);
         showToast('Post published!', 'success');
       } else {
@@ -264,169 +271,101 @@ export default function Dashboard() {
 
       <div className={styles.dashboardContainer}>
 
-        {/* ── Welcome ─────────────────────────── */}
+        {/* ── Welcome (compact) ─────────────────── */}
         <div className={styles.welcomeSection}>
-          <h1 className={styles.welcomeTitle}>
-            Welcome back, {userName} 👋
-          </h1>
-          {userArchetype && (
-            <p className={styles.welcomeArchetype}>
-              You're a <strong>{userArchetype}</strong> — go meet your people.
-            </p>
-          )}
-        </div>
-
-        {!userArchetype && (
-          <div style={{ marginTop: 16, padding: 16, background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 12, color: '#92400e' }}>
-            <strong>Complete your personality quiz</strong> — take the quick quiz to get matched. <Link to="/quiz" style={{ marginLeft: 8, fontWeight: 600, color: '#c2410c' }}>Start quiz →</Link>
-          </div>
-        )}
-
-        {/* ── Onboarding (3 steps) — dismissible, never blocks ── */}
-        {showOnboarding && (
-          <div style={{ marginTop: 16, padding: 16, background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 16, display: 'flex', gap: 12, alignItems: 'center' }}>
-            <div style={{ fontSize: '1.4rem' }} aria-hidden="true">🚀</div>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <strong style={{ fontSize: '0.92rem' }}>Get set up in 3 quick steps</strong>
-              <p style={{ margin: '2px 0 0', fontSize: '0.82rem', color: 'var(--color-text-muted)' }}>
-                Complete your profile, pick 3 hobbies, discover your first matches.
-              </p>
-            </div>
-            <Link to="/welcome-tour" className="btn-primary" style={{ padding: '10px 18px', fontSize: '0.85rem', whiteSpace: 'nowrap' }}>
-              Start
-            </Link>
-            <button
-              type="button"
-              onClick={dismissOnboarding}
-              aria-label="Dismiss onboarding"
-              className="btn-secondary"
-              style={{ padding: '10px 14px', fontSize: '0.85rem' }}
-            >
-              Skip
-            </button>
-          </div>
-        )}
-
-        <WeeklyStreak />
-
-        {/* ── Invite Friends ────────────────────── */}
-        <div className={styles.inviteCard}>
-          <div className={styles.inviteContent}>
-            <div className={styles.inviteIcon}>💌</div>
-            <div className={styles.inviteText}>
-              <h3 className={styles.inviteTitle}>Curious about your friends' vibes?</h3>
-              <p className={styles.inviteSubtitle}>Send them the quiz to see if you vibe.</p>
-            </div>
-          </div>
-          <button
-            className={`btn-primary ${styles.inviteBtn}`}
-            onClick={async () => {
-              try {
-                await copyInviteLink();
-                showToast('Invite link copied!', 'success');
-              } catch {
-                showToast('Failed to copy link', 'error');
-              }
-            }}
-          >
-            <i className="fas fa-share-alt"></i> Share Quiz Link
-          </button>
-          <Link to="/invite" style={{ display: 'block', textAlign: 'center', marginTop: 8, fontSize: '0.82rem', fontWeight: 600, color: 'var(--color-accent-warm)' }}>
-            Invite friends &amp; track your invites →
-          </Link>
-        </div>
-
-        {/* ── Quick nav cards ──────────────────── */}
-        <div className={styles.navCards}>
-          <Link to="/discover" className={`card ${styles.navCard}`}>
-            <span className={styles.navCardEmoji}>🔍</span>
-            <h3 className={styles.navCardTitle}>Discover people</h3>
-            <p className={styles.navCardDesc}>
-              Connect with people who share your vibe
-            </p>
-          </Link>
-          <Link to="/events" className={`card ${styles.navCard}`}>
-            <span className={styles.navCardEmoji}>🎟️</span>
-            <h3 className={styles.navCardTitle}>Browse events</h3>
-            <p className={styles.navCardDesc}>
-              Find local meetups, hangouts, and events
-            </p>
-          </Link>
-        </div>
-
-        {/* ── Confirmed matches ────────────────── */}
-        <div className={styles.matchesSection}>
-          {confirmedMatches.length > 0 ? (
-            <>
-              <div className={styles.sectionHeadingRow}>
-                <h2 className={styles.sectionHeading}>
-                  💬 Your matches
-                </h2>
-                <Link to="/matches" className={styles.sectionLink}>
-                  View all →
-                </Link>
-              </div>
-
-              <div className={styles.matchesStrip}>
-                {confirmedMatches.map(m => (
-                  <Link key={m.id} to={`/messages?with=${m.buddyId}`} className={styles.matchCard} aria-label={`Chat with ${m.buddyName}, ${m.buddyArchetype}`}>
-                    <div className={styles.matchAvatar} aria-hidden="true">
-                      {m.buddyName?.[0]?.toUpperCase() || '?'}
-                    </div>
-                    <h4 className={styles.matchName}>{m.buddyName}</h4>
-                    <p className={styles.matchArchetype}>{m.buddyArchetype}</p>
-                    <span className={styles.matchBadge}>
-                      Chat now
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            </>
+          <p className="hb-eyebrow">Your people are here</p>
+          <h1 className={styles.welcomeTitle}>Hey {userName}</h1>
+          {userArchetype ? (
+            <p className={styles.welcomeArchetype}>You're a <strong>{userArchetype}</strong> — here's who's around.</p>
           ) : (
-            <EmptyState
-              image="https://d8j0ntlcm91z4.cloudfront.net/user_3F8g8wgqGblsT9ojkykW6TOorbT/hf_20260619_154708_5b9d1342-bd64-412d-8aa7-5032c79e6283.png"
-              title="No confirmed matches yet"
-              body="Browse Discover, send a match request, and when they accept — you'll see them here."
-              action={{ label: 'Discover people', href: '/discover' }}
-            />
+            <p className={styles.welcomeArchetype}>Meet people who share your hobbies and your energy.</p>
           )}
         </div>
 
-        {/* ── Feed ─────────────────────────────── */}
+        {/* ── People rail: faces first ─────────── */}
+        <div className="hb-section-head">
+          <h2>People near you</h2>
+          <Link to="/discover" className="hb-section-link">See all →</Link>
+        </div>
+        {people.length > 0 ? (
+          <div className="hb-rail" aria-label="People near you">
+            {people.map(person => {
+              let photo='';
+              try { const arr=JSON.parse(person.photosJson||'[]'); photo=arr.find(x=>typeof x==='string'&&x.trim())||''; } catch { photo=''; }
+              const why = person.matchLabel || (person.sameCity && person.city ? `Both in ${person.city}` : person.archetype || '');
+              return (
+                <Link key={person.id} to={`/profile/${person.id}`} className="hb-rail-card">
+                  <div className="hb-rail-avatar" aria-hidden="true">
+                    {photo ? <img src={photo} alt="" /> : (person.name?.[0]?.toUpperCase() || '?')}
+                  </div>
+                  <div className="hb-rail-name">{person.name}</div>
+                  <div className="hb-rail-meta">{[person.archetype, person.city].filter(Boolean).join(' · ')}</div>
+                  {why && <span className="hb-rail-why">{why}</span>}
+                </Link>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="hb-empty">
+            <strong>Your people are one tap away</strong>
+            Add your city and hobbies, then browse who's nearby.
+            <div style={{ marginTop: 14 }}>
+              <Link to="/discover" className="hb-post-btn" style={{ textDecoration: 'none', display: 'inline-block' }}>Discover people</Link>
+            </div>
+          </div>
+        )}
+
+{/* ── Feed ─────────────────────────────── */}
         <div className={styles.feedSection}>
-          <h2 className={styles.sectionHeading}>
-            What's happening
-          </h2>
+          <div className="hb-section-head">
+            <h2>What's happening</h2>
+            <Link to="/events" className="hb-section-link">Events →</Link>
+          </div>
 
           {/* Post composer */}
-          <div className={`card ${styles.postComposer}`}>
-            <label htmlFor="post-composer" className="sr-only">Write a post</label>
-            <textarea
-              id="post-composer"
-              ref={postContentRef}
-              placeholder="What's on your mind?"
-              rows={3}
-              aria-label="Write a post"
-            />
-            <div className={styles.postComposerActions}>
-              <button className={`btn-primary ${styles.postBtn}`} onClick={handlePublishPost}>
+          <div className="hb-composer">
+            <div className="hb-composer-row">
+              <div className="hb-composer-avatar" aria-hidden="true">{userName?.[0]?.toUpperCase() || '?'}</div>
+              <label htmlFor="post-composer" className="sr-only">Write a post</label>
+              <textarea
+                id="post-composer"
+                ref={postContentRef}
+                value={composerText}
+                onChange={e => setComposerText(e.target.value)}
+                placeholder={`Share something, ${userName || 'buddy'}…`}
+                rows={2}
+                aria-label="Write a post"
+              />
+            </div>
+            <div className="hb-prompt-chips" aria-label="Post ideas">
+              {['Looking for a hiking buddy this Saturday', 'Share a small win from your week', 'Anyone up for coffee and a walk?'].map(prompt => (
+                <button key={prompt} type="button" className="hb-prompt-chip" onClick={() => setComposerText(prompt)}>
+                  {prompt}
+                </button>
+              ))}
+            </div>
+            <div className="hb-composer-foot">
+              <button className="hb-post-btn" onClick={handlePublishPost}>
                 <i className="fas fa-paper-plane"></i> Post
               </button>
             </div>
           </div>
 
-          {/* Posts */}
+{/* Posts */}
           {feedError ? (
             <div className={styles.feedError}>
               <p>We couldn't load the community feed.</p>
               <button className={styles.loadMoreBtn} onClick={loadFeed}>Try again</button>
             </div>
           ) : posts.length === 0 ? (
-            <EmptyState
-              image="https://d8j0ntlcm91z4.cloudfront.net/user_3F8g8wgqGblsT9ojkykW6TOorbT/hf_20260619_154708_5b9d1342-bd64-412d-8aa7-5032c79e6283.png"
-              title="Nothing here yet"
-              body="Be the first to share something with the community."
-            />
+            <div className="hb-empty">
+              <strong>Quiet here — for now</strong>
+              Start it: ask for a buddy for your next plan, or share a small win.
+              <div className="hb-prompt-chips" style={{ justifyContent: 'center' }}>
+                <button type="button" className="hb-prompt-chip" onClick={() => setComposerText('Looking for a buddy this weekend — who is in?')}>Find a weekend buddy</button>
+                <Link to="/events" className="hb-prompt-chip" style={{ textDecoration: 'none' }}>Browse events</Link>
+              </div>
+            </div>
           ) : (
             posts.map(post => (
               <div key={post.id} className={`card ${styles.postCard}`}>
@@ -497,6 +436,58 @@ export default function Dashboard() {
             </div>
           )}
         </div>
+
+        {/* ── Matches strip ────────────────────── */}
+        {confirmedMatches.length > 0 && (
+          <>
+            <div className="hb-section-head">
+              <h2>Your matches</h2>
+              <Link to="/matches" className="hb-section-link">View all →</Link>
+            </div>
+            <div className={styles.matchesStrip}>
+              {confirmedMatches.map(m => (
+                <Link key={m.id} to={`/messages?with=${m.buddyId}`} className={styles.matchCard} aria-label={`Chat with ${m.buddyName}, ${m.buddyArchetype}`}>
+                  <div className={styles.matchAvatar} aria-hidden="true">{m.buddyName?.[0]?.toUpperCase() || '?'}</div>
+                  <h4 className={styles.matchName}>{m.buddyName}</h4>
+                  <p className={styles.matchArchetype}>{m.buddyArchetype}</p>
+                  <span className={styles.matchBadge}>Chat now</span>
+                </Link>
+              ))}
+            </div>
+          </>
+        )}
+
+        {/* ── Setup, collapsed below the social content ── */}
+        <details className="hb-setup">
+          <summary>
+            <span>Finish setting up</span>
+            <i className="fas fa-chevron-down" aria-hidden="true"></i>
+          </summary>
+          <div className="hb-setup-body">
+            {!userArchetype && (
+              <p style={{ margin: 0 }}>Take the personality quiz so we can introduce you to people who click. <Link to="/quiz">Start quiz →</Link></p>
+            )}
+            {showOnboarding && (
+              <p style={{ margin: 0 }}>
+                Three quick steps: profile, hobbies, first matches. <Link to="/welcome-tour">Start the tour →</Link>{' '}
+                <button type="button" onClick={dismissOnboarding} style={{ background: 'none', border: 'none', color: 'var(--hb-muted)', fontWeight: 700, cursor: 'pointer', padding: 0 }}>Skip</button>
+              </p>
+            )}
+            <WeeklyStreak />
+            <p style={{ margin: 0 }}>
+              Curious about your friends' vibes?{' '}
+              <button
+                type="button"
+                style={{ background: 'none', border: 'none', color: 'var(--hb-warm)', fontWeight: 800, cursor: 'pointer', padding: 0 }}
+                onClick={async () => {
+                  try { await copyInviteLink(); showToast('Invite link copied!', 'success'); }
+                  catch { showToast('Failed to copy link', 'error'); }
+                }}
+              >Copy the quiz invite link</button>
+              {' '}or <Link to="/invite">track invites →</Link>
+            </p>
+          </div>
+        </details>
       </div>
     </>
   );

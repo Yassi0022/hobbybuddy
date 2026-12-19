@@ -1,8 +1,8 @@
 import { showToast } from '../../utils/toast';
 
 /**
- * Premium event card — editorial hierarchy, restrained colors.
- * No generic SaaS look. Warm terracotta + slate, not indigo.
+ * Event card — cover gradient, date badge, attendee avatar stack,
+ * past events labelled and not joinable.
  */
 export default function EventCard({ event, onJoin, onLeave }) {
   const {
@@ -10,106 +10,98 @@ export default function EventCard({ event, onJoin, onLeave }) {
     location = '', city = '', date = null,
     maxParticipants = 50, currentParticipants = 0,
     joined = false, source = 'internal', externalUrl = null, createdBy = null,
+    participants = [],
   } = event;
 
   const parsedDate = date ? new Date(date) : null;
-  const formattedDate = parsedDate && !isNaN(parsedDate.getTime())
-    ? parsedDate.toLocaleDateString('en-US', {
-        weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
-      })
-    : typeof date === 'string' ? date : null;
+  const validDate = parsedDate && !isNaN(parsedDate.getTime());
+  const isPast = validDate && parsedDate.getTime() < Date.now();
+  const dateBadge = validDate
+    ? parsedDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+    : (typeof date === 'string' ? date : null);
+  const timeLabel = validDate
+    ? parsedDate.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+    : null;
 
   const spotsLeft = maxParticipants - currentParticipants;
   const isFull = spotsLeft <= 0;
-  const fillPct = Math.min(100, (currentParticipants / maxParticipants) * 100);
+
+  const faces = (Array.isArray(participants) && participants.length
+    ? participants.map(p => (p.name || '?')[0]?.toUpperCase())
+    : Array.from({ length: Math.min(currentParticipants, 4) }, () => null)
+  ).slice(0, 4);
+  const hostInitial = createdBy?.name?.[0]?.toUpperCase();
 
   const handleAction = async () => {
+    if (isPast) { showToast('This event already happened', 'error'); return; }
     if (source === 'external') {
       if (externalUrl) window.open(externalUrl, '_blank', 'noopener');
       else showToast('Event link not available', 'error');
       return;
     }
     if (joined) { if (onLeave) await onLeave(id); return; }
-    if (isFull)  { showToast('This event is full', 'error'); return; }
+    if (isFull) { showToast('This event is full', 'error'); return; }
     if (onJoin) await onJoin(id);
   };
 
   return (
-    <div className="event-card">
-      {/* ── Header: source badge + date ── */}
-      <div className="event-card-header">
-        <div className="event-card-badges">
-          <span className={`event-card-badge-type ${source}`}>
-            {source === 'external' ? 'Public' : 'Local'}
+    <article className="event-card">
+      <div className={`hb-event-cover${isPast ? ' past' : ''}`}>
+        {dateBadge && (
+          <span className="hb-event-date">
+            {dateBadge}{timeLabel ? <><br /><span style={{ fontWeight: 700, color: 'var(--hb-muted)' }}>{timeLabel}</span></> : null}
           </span>
-          {hobbyCategory && (
-            <span className="event-card-badge-hobby">{hobbyCategory}</span>
+        )}
+        {isPast && <span className="hb-event-past-tag">Past event</span>}
+      </div>
+
+      <div className="hb-event-body">
+        <div className="event-card-badges" style={{ marginBottom: 8 }}>
+          <span className={`event-card-badge-type ${source}`}>{source === 'external' ? 'Public' : 'Local'}</span>
+          {hobbyCategory && <span className="event-card-badge-hobby">{hobbyCategory}</span>}
+        </div>
+
+        <h3 className="event-card-title">{title}</h3>
+        {description && <p className="event-card-desc">{description}</p>}
+
+        <div className="event-card-meta">
+          {location && <span><i className="fas fa-location-dot"></i> {location}</span>}
+          {city && <span>{city}</span>}
+          {createdBy?.name && <span>Hosted by {createdBy.name}</span>}
+        </div>
+
+        {source === 'internal' && (
+          <div className="hb-avatar-stack" aria-label={`${currentParticipants} people going`}>
+            {hostInitial && <span className="hb-stack-face" aria-hidden="true">{hostInitial}</span>}
+            {faces.map((f, i) => (
+              <span key={i} className="hb-stack-face" aria-hidden="true">{f || '•'}</span>
+            ))}
+            <span className="hb-stack-label">
+              {currentParticipants > 0
+                ? `${currentParticipants} going${!isPast && spotsLeft > 0 && spotsLeft <= 5 ? ` · ${spotsLeft} spots left` : ''}${isFull ? ' · Full' : ''}`
+                : 'Be the first to join'}
+            </span>
+          </div>
+        )}
+
+        <div className="event-card-actions" style={{ marginTop: 16 }}>
+          {isPast ? (
+            <button className="btn-secondary" disabled style={{ flex: 1 }}>Event ended</button>
+          ) : source === 'external' ? (
+            <button className="btn-secondary" onClick={handleAction} style={{ flex: 1 }}>
+              Get tickets <i className="fas fa-arrow-up-right-from-square" style={{ fontSize: '0.7rem' }}></i>
+            </button>
+          ) : joined ? (
+            <button className="btn-secondary" onClick={handleAction} disabled={!onLeave} style={{ flex: 1 }}>
+              <i className="fas fa-check"></i> Joined — tap to leave
+            </button>
+          ) : (
+            <button className="btn-primary" onClick={handleAction} disabled={isFull} style={{ flex: 1 }}>
+              {isFull ? 'Event full' : 'Join event'}
+            </button>
           )}
         </div>
-        {formattedDate && (
-          <span className="event-card-date">{formattedDate}</span>
-        )}
       </div>
-
-      {/* ── Title ── */}
-      <h3 className="event-card-title">{title}</h3>
-
-      {/* ── Description ── */}
-      {description && <p className="event-card-desc">{description}</p>}
-
-      {/* ── Location meta ── */}
-      <div className="event-card-meta">
-        {location && (
-          <span>
-            <i className="fas fa-map-marker-alt" style={{ fontSize: '0.65rem' }}></i>
-            {location}
-          </span>
-        )}
-        {city && <span>{city}</span>}
-        {createdBy?.name && <span>by {createdBy.name}</span>}
-      </div>
-
-      {/* ── Capacity (internal only) ── */}
-      {source === 'internal' && (
-        <div className="event-capacity-bar-container">
-          <div className="event-capacity-label">
-            <span>{currentParticipants} / {maxParticipants} going</span>
-            {isFull ? (
-              <span style={{ color: '#dc2626', fontWeight: 700 }}>Full</span>
-            ) : spotsLeft <= 5 ? (
-              <span style={{ color: '#d97706', fontWeight: 700 }}>{spotsLeft} spots left</span>
-            ) : null}
-          </div>
-          <div className="event-capacity-track">
-            <div
-              className={`event-capacity-fill${fillPct >= 80 ? ' near-full' : ''}`}
-              style={{ width: `${fillPct}%` }}
-            />
-          </div>
-        </div>
-      )}
-
-      {/* ── Action ── */}
-      <div className="event-card-actions">
-        {source === 'external' ? (
-          <button className="btn-secondary" onClick={handleAction} style={{ flex: 1 }}>
-            Get tickets <i className="fas fa-external-link-alt" style={{ fontSize: '0.7rem' }}></i>
-          </button>
-        ) : joined ? (
-          <button className="btn-secondary" onClick={handleAction} disabled={!onLeave} style={{ flex: 1 }}>
-            ✓ Joined — Leave event
-          </button>
-        ) : (
-          <button
-            className="btn-primary"
-            onClick={handleAction}
-            disabled={isFull}
-            style={{ flex: 1 }}
-          >
-            {isFull ? 'Event full' : 'Join event'}
-          </button>
-        )}
-      </div>
-    </div>
+    </article>
   );
 }

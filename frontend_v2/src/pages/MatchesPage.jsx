@@ -125,7 +125,7 @@ export default function MatchesPage() {
 
       <Navbar />
 
-      <div style={{ maxWidth: 720, margin: '0 auto', padding: '80px 16px 40px' }}>
+      <div className="hb-page">
         <h1 style={{ margin: '0 0 4px', fontSize: '1.4rem', fontWeight: 800, letterSpacing: '-0.02em' }}>Your matches</h1>
         <p style={{ margin: '0 0 24px', fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>
           Manage connection requests and start conversations with people you’ve matched with.
@@ -138,12 +138,14 @@ export default function MatchesPage() {
         ) : error ? (
           <EmptyState icon="⚠️" title="Couldn’t load matches" body="Please try again in a moment." action={{ label: 'Retry', onClick: load }} />
         ) : !hasAny ? (
-          <EmptyState
-            icon="💫"
-            title="No connections yet"
-            body="Browse Discover, send a match request, and when they accept you’ll see them here."
-            action={{ label: 'Discover people', href: '/discover' }}
-          />
+          <div className="hb-empty">
+            <strong>No connections yet</strong>
+            Your people are in Discover — connect with someone who shares a hobby, or meet people at an event first.
+            <div className="hb-prompt-chips" style={{ justifyContent: 'center' }}>
+              <button type="button" className="hb-prompt-chip" onClick={() => navigate('/discover')}>Discover people</button>
+              <button type="button" className="hb-prompt-chip" onClick={() => navigate('/events')}>Browse events</button>
+            </div>
+          </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
             {incoming.length > 0 && (

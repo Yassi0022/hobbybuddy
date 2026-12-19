@@ -67,6 +67,7 @@ import './styles/pages.css';
 import './styles/responsive.css';
 import './styles/overrides.css';
 import './styles/auth.css';
+import './styles/social.css';
 
 const PAGE_TITLES = {
   '/': 'HobbyBuddy',

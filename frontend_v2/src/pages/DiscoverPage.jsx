@@ -106,7 +106,10 @@ export default function DiscoverPage() {
 
       <Navbar />
 
-      <div style={{ maxWidth: 960, margin: '0 auto', padding: '80px 24px 40px' }}>
+      <div className="hb-page-wide">
+        <p className="hb-eyebrow">Discover</p>
+        <h1 className="hb-h1">Find your people</h1>
+        <p className="hb-sub" style={{ marginBottom: 16 }}>{city ? `People in ${city} who share your hobbies and energy.` : 'People who share your hobbies and energy.'}</p>
 
         {/* ── Location bar ── */}
         <div className="location-bar">
@@ -163,11 +166,8 @@ export default function DiscoverPage() {
           )}
         </div> {/* .location-bar */}
 
-        {/* ── Suggestions ── */}
-        <SuggestionsPanel suggestions={suggestions} location={location} />
-
         {/* ── Fallback state ── */}
-        {fallback && (
+        {fallback && people.length === 0 && (
           <FallbackState
             fallback={fallback}
             onSetCity={handleSetCity}
@@ -189,15 +189,11 @@ export default function DiscoverPage() {
           </div>
 
           {loading ? (
-            <div style={{ display: 'flex', justifyContent: 'center', padding: '40px' }}>
-              <div className="spinner-border"></div>
+            <div className="hb-people-grid" aria-label="Loading people">
+              {[0,1,2,3].map(i => <div key={i} className="hb-skeleton" style={{ height: 260 }} />)}
             </div>
           ) : people.length > 0 ? (
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
-              gap: 14,
-            }}>
+<div className="hb-people-grid">
               {people.map((person) => (
                 <PeopleCard key={person.id} person={person} onConnect={handleConnect} onOpen={handleOpenProfile} />
               ))}
@@ -210,6 +206,9 @@ export default function DiscoverPage() {
             />
           ) : null}
         </div>
+
+                {/* ── Suggestions ── */}
+        <SuggestionsPanel suggestions={suggestions} location={location} />
 
         {/* ── Event teasers ── */}
         {eventTeasers && eventTeasers.length > 0 && (

@@ -30,6 +30,8 @@ export default function Profile() {
   });
   const [selectedHobbies, setSelectedHobbies] = useState(new Set());
   const [photos, setPhotos] = useState(['', '', '']);
+  const [editing, setEditing] = useState(false);
+  const [archetype, setArchetype] = useState('');
 
   const fetchProfile = useCallback(async () => {
     setLoadError(false);
@@ -52,6 +54,7 @@ export default function Profile() {
         });
         if (data.hobbies) {
           setSelectedHobbies(new Set(data.hobbies.split(',').map(h => h.trim()).filter(Boolean)));
+        setArchetype(data.archetype || '');
         }
         try {
           const p = JSON.parse(data.photosJson || '[]');
@@ -118,7 +121,7 @@ export default function Profile() {
       });
       if (res.ok) {
         showToast('Profile updated!', 'success');
-        navigate('/dashboard');
+        setEditing(false);
       } else {
         localStorage.setItem('userName', profile.name);
         showToast('Profile saved!', 'success');
@@ -205,10 +208,46 @@ export default function Profile() {
       <div className="bg-mesh"><div className="orb orb-1"></div><div className="orb orb-2"></div><div className="orb orb-3"></div></div>
       <Navbar />
 
-      <div style={{ maxWidth: '800px', margin: '100px auto 60px', padding: '0 24px' }}>
-        <div style={{ textAlign: 'center', marginBottom: '40px' }}>
-          <h1 style={{ fontSize: '2.2rem', fontWeight: 800, marginBottom: '8px' }}>Edit Your Profile</h1>
-          <p style={{ color: 'var(--color-text-muted)' }}>Make your profile feel like you</p>
+      <div className="hb-page">
+        {!editing ? (
+          <>
+            <div className="hb-profile-hero">
+              <div className="hb-profile-avatar" aria-hidden="true">
+                {photos[0] ? <img src={photos[0]} alt="" /> : (profile.name?.[0]?.toUpperCase() || '?')}
+              </div>
+              <h1 className="hb-profile-name">{profile.name || 'Your profile'}{profile.age ? `, ${profile.age}` : ''}</h1>
+              <div className="hb-profile-meta">{profile.city || 'Add your city so nearby people can find you'}</div>
+              {archetype && <span className="hb-vibe-badge"><i className="fas fa-wand-magic-sparkles"></i>{archetype}</span>}
+              {profile.personalityTagline && <p className="hb-profile-tagline">“{profile.personalityTagline}”</p>}
+              {selectedHobbies.size > 0 && (
+                <div className="hb-hobby-chips">
+                  {Array.from(selectedHobbies).map(h => <span key={h} className="hb-hobby-chip">{h}</span>)}
+                </div>
+              )}
+              <button type="button" className="hb-edit-btn" onClick={() => setEditing(true)}>
+                <i className="fas fa-pen" style={{ marginRight: 8 }}></i>Edit profile
+              </button>
+            </div>
+
+            {[['A random fact about me is…', profile.prompt1], ['My ideal weekend involves…', profile.prompt2], ["I'm looking for someone who…", profile.prompt3]]
+              .filter(([, a]) => a && a.trim())
+              .map(([q, a]) => (
+                <div key={q} className="hb-prompt-card">
+                  <div className="hb-prompt-q">{q}</div>
+                  <div className="hb-prompt-a">{a}</div>
+                </div>
+              ))}
+
+            <div style={{ marginTop: 20 }}>
+              <ProfileProgress percent={computeProfilePercent()} suggestions={missingProfileItems()} />
+            </div>
+          </>
+        ) : (
+        <>
+        <div style={{ marginBottom: '24px' }}>
+          <p className="hb-eyebrow">Profile</p>
+          <h1 className="hb-h1">Edit your profile</h1>
+          <p className="hb-sub">Make it feel like you — this is what people see.</p>
         </div>
 
         <ProfileProgress percent={computeProfilePercent()} suggestions={missingProfileItems()} />
@@ -313,13 +352,15 @@ export default function Profile() {
         </div>
 
         <div style={{ display: 'flex', gap: '16px', justifyContent: 'center' }}>
-          <button className="btn-secondary" onClick={() => navigate('/dashboard')} style={{ padding: '14px 32px' }}>
+          <button className="btn-secondary" onClick={() => setEditing(false)} style={{ padding: '14px 32px' }}>
             Cancel
           </button>
           <button className="btn-primary btn-large" onClick={handleSave} disabled={saving}>
             {saving ? <><i className="fas fa-spinner fa-spin"></i> Saving...</> : <><i className="fas fa-save"></i> Save Profile</>}
           </button>
         </div>
+        </>
+        )}
       </div>
     </>
   );
