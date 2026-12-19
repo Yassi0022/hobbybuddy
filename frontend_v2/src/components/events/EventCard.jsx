@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { showToast } from '../../utils/toast';
 
 /**
@@ -15,7 +16,8 @@ export default function EventCard({ event, onJoin, onLeave }) {
 
   const parsedDate = date ? new Date(date) : null;
   const validDate = parsedDate && !isNaN(parsedDate.getTime());
-  const isPast = validDate && parsedDate.getTime() < Date.now();
+  const [now] = useState(() => Date.now());
+  const isPast = validDate && parsedDate.getTime() < now;
   const dateBadge = validDate
     ? parsedDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
     : (typeof date === 'string' ? date : null);

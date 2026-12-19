@@ -4,7 +4,6 @@ import { useAuth } from '../context/useAuth';
 import { API_BASE_URL } from '../utils/constants';
 import { showToast } from '../utils/toast';
 import Skeleton from '../Skeleton';
-import EmptyState from '../components/ui/EmptyState';
 import Navbar from '../components/ui/Navbar';
 import { copyInviteLink } from '../utils/share';
 import WeeklyStreak from '../components/WeeklyStreak';
@@ -290,7 +289,7 @@ export default function Dashboard() {
         {people.length > 0 ? (
           <div className="hb-rail" aria-label="People near you">
             {people.map(person => {
-              let photo='';
+              let photo;
               try { const arr=JSON.parse(person.photosJson||'[]'); photo=arr.find(x=>typeof x==='string'&&x.trim())||''; } catch { photo=''; }
               const why = person.matchLabel || (person.sameCity && person.city ? `Both in ${person.city}` : person.archetype || '');
               return (
