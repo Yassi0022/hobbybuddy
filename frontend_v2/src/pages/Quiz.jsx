@@ -225,7 +225,7 @@ export default function Quiz() {
           <div className={styles.unlockIcon}>
             <i className={`fas ${TRAIT_ICONS[unlockedTrait] || 'fa-unlock'}`}></i>
           </div>
-          <h2 className={styles.unlockTitle}>🔓 Unlocked: {TRAIT_VIBE_LABELS[unlockedTrait] || 'Trait'}!</h2>
+          <h2 className={styles.unlockTitle}>Unlocked: {TRAIT_VIBE_LABELS[unlockedTrait] || 'Trait'}!</h2>
           <p className={styles.unlockSubtitle}>Building your vibe profile...</p>
         </div>
       </>

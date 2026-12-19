@@ -126,7 +126,7 @@ export default function MatchesPage() {
       <Navbar />
 
       <div className="hb-page">
-        <h1 style={{ margin: '0 0 4px', fontSize: '1.4rem', fontWeight: 800, letterSpacing: '-0.02em' }}>Your matches</h1>
+        <h1 style={{ margin: '0 0 4px', fontSize: '1.4rem', fontWeight: 800, letterSpacing: '-0.02em' }}>Your people</h1>
         <p style={{ margin: '0 0 24px', fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>
           Manage connection requests and start conversations with people you’ve matched with.
         </p>
@@ -149,7 +149,7 @@ export default function MatchesPage() {
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
             {incoming.length > 0 && (
-              <Section title="📥 Incoming requests" subtitle="People who want to connect with you">
+              <Section title="People who want to connect" subtitle="People who want to connect with you">
                 {incoming.map(r => (
                   <MatchCard key={r.id} r={r} actions={[
                     btn('Accept', 'fa-check', 'primary', () => act(r.id, 'PATCH', '/confirm', 'Match accepted!'), actionLoadingId === r.id),
@@ -160,7 +160,7 @@ export default function MatchesPage() {
             )}
 
             {connected.length > 0 && (
-              <Section title="💬 Connected" subtitle="You can message these people">
+              <Section title="Connected" subtitle="You can message these people">
                 {connected.map(r => (
                   <MatchCard key={r.id} r={r} actions={[
                     btn('Message', 'fa-comment-dots', 'primary', () => navigate(`/messages?with=${r.buddyId}`)),
@@ -170,7 +170,7 @@ export default function MatchesPage() {
             )}
 
             {sent.length > 0 && (
-              <Section title="⏳ Sent" subtitle="Awaiting their response">
+              <Section title="Waiting on a hello back" subtitle="Awaiting their response">
                 {sent.map(r => (
                   <MatchCard key={r.id} r={r} actions={[
                     <span key="pending" style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)', fontWeight: 600, padding: '8px 14px' }}>

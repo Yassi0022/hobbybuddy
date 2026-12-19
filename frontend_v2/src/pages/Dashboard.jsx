@@ -120,7 +120,7 @@ export default function Dashboard() {
     const prev = prevMatchCountRef.current;
     if (prev !== null && next.length > prev) {
       const fresh = next[next.length - 1];
-      showToast(`🎉 New match confirmed${fresh?.buddyName ? ` with ${fresh.buddyName}` : ''}! Say hello 👋`, 'success');
+      showToast(`New match${fresh?.buddyName ? ` with ${fresh.buddyName}` : ''} — say hello`, 'success');
     }
     prevMatchCountRef.current = next.length;
     setConfirmedMatches(next);

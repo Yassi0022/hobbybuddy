@@ -506,10 +506,10 @@ export default function MessagesPage() {
         {!buddyId ? (
           <>
             <h1 style={{ margin: '0 0 4px', fontSize: '1.3rem', fontWeight: 800, letterSpacing: '-0.02em' }}>
-              💬 Messages
+              Messages
             </h1>
             <p style={{ margin: '0 0 12px', fontSize: '0.82rem', color: 'var(--color-text-muted)' }}>
-              Your conversations with confirmed matches.
+              Say hello to your people — chats live here.
             </p>
 
             {convLoading ? (
@@ -520,7 +520,7 @@ export default function MessagesPage() {
               <EmptyState icon="⚠️" title="Couldn’t load messages" body="Please try again in a moment." action={{ label: 'Retry', onClick: loadConversations }} />
             ) : conversations.length === 0 ? (
               <div className="hb-empty">
-                <strong>No conversations yet</strong>
+                <strong>Quiet in here — for now</strong>
                 Connect with someone in Discover, or check your matches — chats start there.
                 <div className="hb-prompt-chips" style={{ justifyContent: 'center' }}>
                   <button type="button" className="hb-prompt-chip" onClick={() => navigate('/discover')}>Discover people</button>

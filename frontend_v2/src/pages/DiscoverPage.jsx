@@ -215,7 +215,7 @@ export default function DiscoverPage() {
           <div style={{ marginBottom: 40 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
               <h2 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 800, letterSpacing: '-0.02em' }}>
-                🎟️ Events near {city || 'you'}
+                Events near {city || 'you'}
               </h2>
               <Link to="/events" className="btn-secondary" style={{ padding: '6px 14px', fontSize: '0.8rem' }}>
                 View all events →
