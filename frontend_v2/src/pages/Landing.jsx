@@ -150,10 +150,6 @@ export default function Landing() {
 
             {/* Left — Text content */}
             <div className={styles.heroContent}>
-              <div className={styles.heroTag}>
-                <span className={styles.heroTagDot}></span>
-                Friendships start here
-              </div>
 
               <h1 className={styles.heroTitle}>
                 Find your people.

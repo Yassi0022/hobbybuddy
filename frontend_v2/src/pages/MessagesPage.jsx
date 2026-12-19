@@ -506,10 +506,10 @@ export default function MessagesPage() {
         {!buddyId ? (
           <>
             <h1 style={{ margin: '0 0 4px', fontSize: '1.3rem', fontWeight: 800, letterSpacing: '-0.02em' }}>
-              💬 Messages
+              Messages
             </h1>
             <p style={{ margin: '0 0 12px', fontSize: '0.82rem', color: 'var(--color-text-muted)' }}>
-              Your conversations with confirmed matches.
+              Say hello to your people — chats live here.
             </p>
 
             {convLoading ? (
@@ -519,12 +519,14 @@ export default function MessagesPage() {
             ) : convError ? (
               <EmptyState icon="⚠️" title="Couldn’t load messages" body="Please try again in a moment." action={{ label: 'Retry', onClick: loadConversations }} />
             ) : conversations.length === 0 ? (
-              <EmptyState
-                icon="💬"
-                title="No conversations yet"
-                body="When you connect with someone and they accept, you can message them here."
-                action={{ label: 'Discover people', href: '/discover' }}
-              />
+              <div className="hb-empty">
+                <strong>Quiet in here — for now</strong>
+                Connect with someone in Discover, or check your matches — chats start there.
+                <div className="hb-prompt-chips" style={{ justifyContent: 'center' }}>
+                  <button type="button" className="hb-prompt-chip" onClick={() => navigate('/discover')}>Discover people</button>
+                  <button type="button" className="hb-prompt-chip" onClick={() => navigate('/matches')}>Your matches</button>
+                </div>
+              </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 {conversations.map(conv => {

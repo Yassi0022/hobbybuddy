@@ -125,8 +125,8 @@ export default function MatchesPage() {
 
       <Navbar />
 
-      <div style={{ maxWidth: 720, margin: '0 auto', padding: '80px 16px 40px' }}>
-        <h1 style={{ margin: '0 0 4px', fontSize: '1.4rem', fontWeight: 800, letterSpacing: '-0.02em' }}>Your matches</h1>
+      <div className="hb-page">
+        <h1 style={{ margin: '0 0 4px', fontSize: '1.4rem', fontWeight: 800, letterSpacing: '-0.02em' }}>Your people</h1>
         <p style={{ margin: '0 0 24px', fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>
           Manage connection requests and start conversations with people you’ve matched with.
         </p>
@@ -138,16 +138,18 @@ export default function MatchesPage() {
         ) : error ? (
           <EmptyState icon="⚠️" title="Couldn’t load matches" body="Please try again in a moment." action={{ label: 'Retry', onClick: load }} />
         ) : !hasAny ? (
-          <EmptyState
-            icon="💫"
-            title="No connections yet"
-            body="Browse Discover, send a match request, and when they accept you’ll see them here."
-            action={{ label: 'Discover people', href: '/discover' }}
-          />
+          <div className="hb-empty">
+            <strong>No connections yet</strong>
+            Your people are in Discover — connect with someone who shares a hobby, or meet people at an event first.
+            <div className="hb-prompt-chips" style={{ justifyContent: 'center' }}>
+              <button type="button" className="hb-prompt-chip" onClick={() => navigate('/discover')}>Discover people</button>
+              <button type="button" className="hb-prompt-chip" onClick={() => navigate('/events')}>Browse events</button>
+            </div>
+          </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
             {incoming.length > 0 && (
-              <Section title="📥 Incoming requests" subtitle="People who want to connect with you">
+              <Section title="People who want to connect" subtitle="People who want to connect with you">
                 {incoming.map(r => (
                   <MatchCard key={r.id} r={r} actions={[
                     btn('Accept', 'fa-check', 'primary', () => act(r.id, 'PATCH', '/confirm', 'Match accepted!'), actionLoadingId === r.id),
@@ -158,7 +160,7 @@ export default function MatchesPage() {
             )}
 
             {connected.length > 0 && (
-              <Section title="💬 Connected" subtitle="You can message these people">
+              <Section title="Connected" subtitle="You can message these people">
                 {connected.map(r => (
                   <MatchCard key={r.id} r={r} actions={[
                     btn('Message', 'fa-comment-dots', 'primary', () => navigate(`/messages?with=${r.buddyId}`)),
@@ -168,7 +170,7 @@ export default function MatchesPage() {
             )}
 
             {sent.length > 0 && (
-              <Section title="⏳ Sent" subtitle="Awaiting their response">
+              <Section title="Waiting on a hello back" subtitle="Awaiting their response">
                 {sent.map(r => (
                   <MatchCard key={r.id} r={r} actions={[
                     <span key="pending" style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)', fontWeight: 600, padding: '8px 14px' }}>

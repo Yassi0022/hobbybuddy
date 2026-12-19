@@ -7,10 +7,10 @@ export default function FallbackState({ fallback, onSetCity, onExploreAll }) {
 
   const { type, message, action, actionLabel, image } = fallback;
 
-  const icon = type === 'no_location' ? '📍'
-    : type === 'sparse_area' ? '🌱'
-    : type === 'first_in_area' ? '🚀'
-    : '🔍';
+  const icon = type === 'no_location' ? 'fa-location-dot'
+    : type === 'sparse_area' ? 'fa-seedling'
+    : type === 'first_in_area' ? 'fa-rocket'
+    : 'fa-magnifying-glass';
 
   return (
     <div className="curated-fallback-card">
@@ -19,7 +19,7 @@ export default function FallbackState({ fallback, onSetCity, onExploreAll }) {
           <img src={image} alt="" style={{ maxWidth: 240, width: '100%', height: 'auto', borderRadius: 12 }} />
         </div>
       ) : (
-        <div style={{ fontSize: '3rem', marginBottom: 16 }}>{icon}</div>
+        <div style={{ fontSize: '2.4rem', marginBottom: 16, color: 'var(--hb-warm)' }}><i className={`fas ${icon}`} aria-hidden="true"></i></div>
       )}
       <h3 style={{ margin: '0 0 8px', fontSize: '1.2rem', fontWeight: 700 }}>{message}</h3>
       {action && (
@@ -37,7 +37,7 @@ export default function FallbackState({ fallback, onSetCity, onExploreAll }) {
             <button className="btn-primary" onClick={() => {
               navigator.clipboard?.writeText(window.location.origin);
             }} style={{ minWidth: 180 }}>
-              📋 Copy invite link
+              Copy invite link
             </button>
           )}
         </div>

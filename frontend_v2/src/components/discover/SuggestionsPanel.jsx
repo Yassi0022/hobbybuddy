@@ -10,21 +10,21 @@ export default function SuggestionsPanel({ suggestions }) {
   return (
     <div className="suggestions-panel">
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-        <span style={{ fontSize: '1.2rem' }}>💡</span>
-        <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700 }}>Local insights</h3>
+        <i className="fas fa-lightbulb" style={{ color: 'var(--hb-warm)' }} aria-hidden="true"></i>
+        <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700 }}>Around you</h3>
       </div>
 
       {(activeUsersInCity > 0 || upcomingEventsInCity > 0) && (
         <div style={{ display: 'flex', gap: 16, marginBottom: 12, flexWrap: 'wrap' }}>
           {activeUsersInCity > 0 && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span style={{ fontSize: '1.1rem' }}>👥</span>
+              <i className="fas fa-user-group" style={{ color: 'var(--hb-warm)' }} aria-hidden="true"></i>
               <span style={{ fontSize: '0.85rem', fontWeight: 600 }}>{activeUsersInCity} active {activeUsersInCity === 1 ? 'person' : 'people'}</span>
             </div>
           )}
           {upcomingEventsInCity > 0 && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span style={{ fontSize: '1.1rem' }}>📅</span>
+              <i className="fas fa-calendar-day" style={{ color: 'var(--hb-warm)' }} aria-hidden="true"></i>
               <span style={{ fontSize: '0.85rem', fontWeight: 600 }}>{upcomingEventsInCity} upcoming {upcomingEventsInCity === 1 ? 'event' : 'events'}</span>
             </div>
           )}

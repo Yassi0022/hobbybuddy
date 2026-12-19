@@ -97,7 +97,7 @@
   gap: 14px;
 }
 .navSignIn {
-  color: var(--color-text-muted);
+  color: var(--color-ink, #1a1a2e);
   font-weight: 600;
   font-size: 0.9rem;
   text-decoration: none;
@@ -148,6 +148,7 @@
 }
 .heroOrb {
   position: absolute;
+  z-index: 0;
   border-radius: 50%;
   filter: blur(70px);
   pointer-events: none;
@@ -181,31 +182,6 @@
 .heroContent {
   padding: 20px 0;
   animation: fadeSlideUp 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.heroTag {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 16px 8px 12px;
-  background: #fff;
-  border: 1px solid rgba(194, 65, 12, 0.14);
-  border-radius: var(--radius-pill);
-  font-size: 0.74rem;
-  font-weight: 700;
-  color: var(--color-primary);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  margin-bottom: 26px;
-  box-shadow: var(--shadow-soft);
-}
-.heroTagDot {
-  width: 8px; height: 8px;
-  background: #10b981;
-  border-radius: 50%;
-  display: inline-block;
-  flex-shrink: 0;
-  animation: pulseDot 2s ease-in-out infinite;
 }
 
 .heroTitle {
@@ -1146,7 +1122,6 @@
     padding-bottom: 56px;
   }
   .heroGrid { padding: 0 20px; }
-  .heroTag { margin-bottom: 20px; }
   .heroTitle { font-size: clamp(2rem, 8.5vw, 2.6rem); margin-bottom: 18px; }
   .heroCopy { font-size: 1rem; line-height: 1.6; margin-bottom: 26px; }
   .heroCtaPrimary { padding: 15px 28px; font-size: 1rem; }
@@ -1186,4 +1161,14 @@
   .heroVisual { min-height: 330px; }
   .floatCardTrait { display: none; }
   .ctaBox { padding: 44px 20px 40px; }
+}
+
+/* Mobile hero: decorative orbs/floats must never cut through copy */
+@media (max-width: 640px) {
+  .heroOrbOne { width: 200px; height: 200px; top: -40px; right: -70px; opacity: .55; }
+  .heroOrbTwo { width: 170px; height: 170px; bottom: auto; top: 46%; left: -80px; opacity: .5; }
+  .heroContent { position: relative; z-index: 2; }
+  .heroVisual { position: relative; z-index: 1; }
+  .floatCardMatch { top: 10px; right: 6px; }
+  .floatCardTrait { bottom: 10px; left: 6px; }
 }

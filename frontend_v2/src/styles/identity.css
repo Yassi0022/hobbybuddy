@@ -1,0 +1,73 @@
+/* HobbyBuddy identity pass — one visual voice everywhere.
+   Landing language (warm cream, navy ink, burnt orange, serif-italic
+   accent) carried into the logged-in social. Loaded after social.css. */
+:root{
+  --hb-cream:#fff8f0;--hb-paper:#fffdf9;--hb-ink:#1a1a2e;--hb-warm:#c2410c;
+  --hb-warm-deep:#9a3412;--hb-rose:#f43f5e;--hb-line:#f0e2d6;
+  --hb-serif:'Fraunces',Georgia,serif;
+  --hb-shadow:0 18px 38px -26px rgba(124,45,18,.45);
+  --hb-grad:linear-gradient(135deg,#c2410c,#f43f5e);
+}
+body{background:
+  radial-gradient(560px 320px at 110% -60px,rgba(244,63,94,.10),transparent 60%),
+  radial-gradient(520px 300px at -10% 120px,rgba(217,119,6,.10),transparent 60%),
+  var(--hb-cream)}
+::selection{background:#fed7aa;color:var(--hb-ink)}
+
+/* Serif-italic accent — the landing signature, now inside the app */
+.hb-h1,.hb-profile-name,.auth-title{letter-spacing:-.03em}
+.hb-accent,.hb-profile-tagline,.auth-title-accent{
+  font-family:var(--hb-serif);font-style:italic;font-weight:600}
+.hb-profile-tagline{color:#ffe4d6}
+.hb-eyebrow{display:flex;align-items:center;gap:8px}
+.hb-eyebrow::before{content:'';width:22px;height:2px;border-radius:2px;background:var(--hb-grad)}
+.hb-section-head h2{font-size:1.18rem}
+.hb-section-link{border-bottom:2px solid #fed7aa;padding-bottom:1px}
+
+/* Cards: warm paper, one radius family, one shadow */
+.card,.hb-rail-card,.hb-composer,.hb-prompt-card,.people-card,.event-card,
+.hb-setup,.curated-fallback-card{
+  background:var(--hb-paper)!important;border:1px solid var(--hb-line)!important;
+  border-radius:24px!important;box-shadow:var(--hb-shadow)}
+.hb-rail-card{transition:transform .18s ease}
+.hb-rail-card:active{transform:scale(.97)}
+.hb-person-cover{background:linear-gradient(120deg,#7c2d12,#c2410c 45%,#f43f5e 85%)}
+.hb-event-cover{background:linear-gradient(120deg,#1a1a2e,#7c2d12 60%,#c2410c)}
+.hb-profile-hero{background:linear-gradient(155deg,#1a1a2e,#7c2d12 68%,#f43f5e)}
+.hb-profile-hero::after{content:'';position:absolute;right:-70px;top:-70px;width:210px;height:210px;
+  border-radius:50%;background:rgba(255,255,255,.10)}
+.hb-profile-hero>*{position:relative;z-index:1}
+
+/* Buttons & chips: pill, gradient primary, warm outline secondary */
+.btn-primary,.btn-form-primary,.hb-post-btn,.hb-connect,.cta-button{
+  background:var(--hb-grad)!important;color:#fff!important;border:none!important;
+  border-radius:999px!important;font-weight:900;box-shadow:0 12px 24px -14px rgba(194,65,12,.8)}
+.btn-primary:active,.hb-post-btn:active,.hb-connect:active{transform:scale(.98)}
+.btn-secondary,.hb-view,.hb-prompt-chip{
+  background:#fff!important;border:1px solid var(--hb-line)!important;color:var(--hb-ink)!important;
+  border-radius:999px!important;font-weight:800}
+.hb-why-chip,.hb-rail-why{background:#fff1e6;color:var(--hb-warm-deep)}
+.hb-hobby-chip{backdrop-filter:blur(4px)}
+input,select,textarea{border-radius:16px!important}
+input:focus,select:focus,textarea:focus{border-color:#fdba74!important;
+  box-shadow:0 0 0 3px rgba(194,65,12,.16)!important;outline:none}
+
+/* Header + tab bar: frosted cream, gradient active state */
+.auth-navbar,header{background:rgba(255,248,240,.9)!important;backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--hb-line)!important}
+.hb-tabbar{background:rgba(255,253,249,.94)!important}
+.hb-tab.active i{color:var(--hb-warm)}
+.hb-header-bell{background:#fff1e6}
+
+/* Empty states & skeleton: warm, dashed, human */
+.hb-empty{border-radius:24px;background:linear-gradient(160deg,#fffdf9,#fff3e8)}
+.hb-empty strong{font-family:var(--hb-serif);font-style:italic;font-size:1.15rem}
+.hb-skeleton,.skeleton{border-radius:20px}
+.spinner-border{border-color:#fed7aa!important;border-top-color:var(--hb-warm)!important}
+
+/* Chat: warm bubbles, gradient mine */
+.card [style*="accent-warm"]{background:var(--hb-grad)!important}
+
+/* Auth + quiz inherit the same voice */
+.auth-card{border-radius:28px!important;box-shadow:var(--hb-shadow)}
+.auth-eyebrow{color:var(--hb-warm);letter-spacing:.14em}

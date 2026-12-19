@@ -115,12 +115,13 @@ export default function EventsPage() {
 
       <Navbar />
 
-      <div style={{ maxWidth: 1080, margin: '0 auto', padding: '80px 24px 40px' }}>
+      <div className="hb-page-wide">
 
         {/* ── Header ── */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 28, flexWrap: 'wrap', gap: 12 }}>
           <div>
-            <h1 style={{ margin: '0 0 6px', fontSize: '1.75rem', fontWeight: 800, letterSpacing: '-0.02em' }}>Events</h1>
+<p className="hb-eyebrow">Events</p>
+            <h1 className="hb-h1">Meet in real life</h1>
             <p style={{ margin: 0, fontSize: '0.92rem', color: 'var(--color-text-muted)' }}>
               {city ? `Discover events in ${city}` : 'Discover local events near you'}
             </p>
@@ -180,8 +181,8 @@ export default function EventsPage() {
 
         {/* ── Events grid ── */}
         {loading ? (
-          <div style={{ display: 'flex', justifyContent: 'center', padding: '60px' }}>
-            <div className="spinner-border"></div>
+          <div className="hb-people-grid" aria-label="Loading events">
+            {[0,1,2,3].map(i => <div key={i} className="hb-skeleton" style={{ height: 280 }} />)}
           </div>
         ) : events.length > 0 ? (
           <>
@@ -190,7 +191,7 @@ export default function EventsPage() {
               gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
               gap: 16,
             }}>
-              {events.map((event) => (
+              {[...events].sort((a,b)=>{const pa=a.date&&new Date(a.date)<new Date()?1:0;const pb=b.date&&new Date(b.date)<new Date()?1:0;return pa-pb;}).map((event) => (
                 <EventCard
                   key={event.id || `evt-${event.title}-${event.date || ''}`}
                   event={event}

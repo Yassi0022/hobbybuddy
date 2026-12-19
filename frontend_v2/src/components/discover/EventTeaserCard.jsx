@@ -38,7 +38,7 @@ export default function EventTeaserCard({ event }) {
           color: source === 'external' ? 'var(--color-accent-amber)' : 'var(--color-accent-emerald)',
           fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px',
         }}>
-          {source === 'external' ? '🎟️ Public' : '📅 Local'}
+          {source === 'external' ? 'Public event' : 'Local meetup'}
         </span>
         {formattedDate && (
           <span style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)' }}>{formattedDate}</span>
@@ -52,7 +52,7 @@ export default function EventTeaserCard({ event }) {
             background: '#f5f5f4', color: '#57534e',
           }}>{hobbyCategory}</span>
         )}
-        {city && <span style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)' }}>📍 {city}</span>}
+        {city && <span style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)' }}>{city}</span>}
       </div>
     </div>
   );
