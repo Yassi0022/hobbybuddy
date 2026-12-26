@@ -72,9 +72,15 @@ export default function Navbar({ brandLink = '/dashboard', showLinks }) {
           </ul>
 
           <div className="hb-header-actions">
-            <Link to="/matches" className="hb-header-bell" aria-label="Matches and requests">
-              <i className="fas fa-heart" aria-hidden="true"></i>
-            </Link>
+            <h1
+              style={{ margin: 0, padding: 0, fontSize: 'inherit', lineHeight: 0, cursor: 'pointer' }}
+              onClick={() => { close(); navigate('/matches'); }}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); close(); navigate('/matches'); } }}
+            >
+              <div className="hb-header-bell" role="link" tabIndex={0} aria-label="Matches and requests">
+                <i className="fas fa-heart" aria-hidden="true"></i>
+              </div>
+            </h1>
             <Link to="/profile" className="hb-header-avatar" aria-label="Your profile">
               {initial}
             </Link>
