@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '../../context/useAuth';
 import { API_BASE_URL } from '../../utils/constants';
 import { showToast } from '../../utils/toast';
@@ -23,6 +23,35 @@ export default function CreateEventModal({ city, onClose, onCreated }) {
     date: '',
   });
   const [submitting, setSubmitting] = useState(false);
+
+  // Layout only: keep the form fixed on touch devices. Without this the
+  // page behind the overlay scrolls/rubber-bands under the finger and the
+  // whole form appears draggable. Lock body scroll while open, restore
+  // the previous values (and scroll position) on close.
+  useEffect(() => {
+    const { body, documentElement } = document;
+    const prev = {
+      bodyOverflow: body.style.overflow,
+      bodyPosition: body.style.position,
+      bodyTop: body.style.top,
+      bodyWidth: body.style.width,
+      htmlOverflow: documentElement.style.overflow,
+    };
+    const scrollY = window.scrollY;
+    body.style.overflow = 'hidden';
+    body.style.position = 'fixed';
+    body.style.top = `-${scrollY}px`;
+    body.style.width = '100%';
+    documentElement.style.overflow = 'hidden';
+    return () => {
+      body.style.overflow = prev.bodyOverflow;
+      body.style.position = prev.bodyPosition;
+      body.style.top = prev.bodyTop;
+      body.style.width = prev.bodyWidth;
+      documentElement.style.overflow = prev.htmlOverflow;
+      window.scrollTo(0, scrollY);
+    };
+  }, []);
 
   const hobbies = [
     'Photography 📷', 'Hiking 🥾', 'Music 🎵', 'Cooking 🍳',
@@ -64,7 +93,7 @@ export default function CreateEventModal({ city, onClose, onCreated }) {
   const inputStyle = {
     width: '100%', padding: '10px 14px', borderRadius: 10,
     background: '#ffffff', border: '1px solid #e2e8f0',
-    color: 'var(--color-text-main)', fontSize: '0.9rem', outline: 'none',
+    color: 'var(--color-text-main)', fontSize: 16, outline: 'none',
     transition: 'border-color 0.2s, box-shadow 0.2s',
     fontFamily: 'inherit',
   };
@@ -80,7 +109,7 @@ export default function CreateEventModal({ city, onClose, onCreated }) {
       position: 'fixed', inset: 0, zIndex: 1000,
       display: 'flex', alignItems: 'center', justifyContent: 'center',
       background: 'rgba(0,0,0,0.4)', backdropFilter: 'blur(6px)',
-      padding: 24,
+      padding: 24, overscrollBehavior: 'none', touchAction: 'none',
     }} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div style={{
         width: '100%', maxWidth: 480,
@@ -88,7 +117,9 @@ export default function CreateEventModal({ city, onClose, onCreated }) {
         borderRadius: 20, padding: 28,
         border: '1px solid var(--color-border)',
         boxShadow: '0 12px 32px rgba(0,0,0,0.06), 0 4px 10px rgba(0,0,0,0.03)',
-        maxHeight: '90vh', overflowY: 'auto',
+        position: 'static', maxHeight: '90dvh', overflowY: 'auto',
+        overscrollBehavior: 'contain', touchAction: 'pan-y',
+        WebkitOverflowScrolling: 'touch',
       }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
           <h2 style={{ margin: 0, fontSize: '1.3rem', fontWeight: 800, color: 'var(--color-text-main)' }}>Create event</h2>
