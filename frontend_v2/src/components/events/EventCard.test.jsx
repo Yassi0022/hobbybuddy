@@ -26,9 +26,9 @@ describe('EventCard activities/serate', () => {
     expect(screen.getByText('Cerca compagni')).toBeInTheDocument();
     expect(screen.getByText(/Tutti i livelli/)).toBeInTheDocument();
     expect(screen.getByText(/Porta: Scarpe da corsa/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Ci sono' })).toHaveClass('hb-event-join-btn');
-    expect(screen.getByText(/Via: Foro Italico/)).toBeInTheDocument();
-    expect(screen.getByText(/Città: Palermo/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Join event' })).toHaveClass('hb-event-join-btn');
+    expect(screen.getByText(/Foro Italico · Palermo/)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/Ci sono|Via:|Zona:|Città:/);
     expect(document.body.textContent).not.toMatch(/%|\d+ partecipanti/);
   });
 
@@ -43,7 +43,22 @@ describe('EventCard activities/serate', () => {
     );
     expect(screen.getByText('Serata')).toBeInTheDocument();
     expect(screen.getByText(/18\+/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Ci sono' })).toHaveClass('hb-event-join-btn');
+    expect(screen.getByRole('button', { name: 'Join event' })).toHaveClass('hb-event-join-btn');
+  });
+
+  it('culture card: same Join event button, Via Zona Città line, tickets secondary', () => {
+    render(
+      <MemoryRouter>
+        <EventCard event={{
+          ...base, title: 'Joan Miró', kind: 'culture', source: 'internal',
+          location: 'Corso Calatafimi 217, Real Albergo delle Povere, Palermo',
+          priceLabel: 'da 8 €', externalUrl: 'https://example.org/tickets',
+        }} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText(/Corso Calatafimi 217 · Real Albergo delle Povere · Palermo/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Join event' })).toHaveClass('hb-event-join-btn');
+    expect(screen.getByRole('link', { name: /Biglietti sul sito ufficiale/ })).toBeInTheDocument();
   });
 });
 
