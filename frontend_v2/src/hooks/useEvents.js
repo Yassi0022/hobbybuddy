@@ -17,7 +17,7 @@ export default function useEvents(city, buildParams, initialFilters = {}) {
   const { authFetch } = useAuth();
   const [events, setEvents] = useState([]);
   const [pagination, setPagination] = useState({ page: 0, size: 12, totalElements: 0, totalPages: 0 });
-  const [filters, setFilters] = useState({ source: 'all', hobby: '', when: 'upcoming', ...initialFilters });
+  const [filters, setFilters] = useState({ source: 'all', hobby: '', when: 'upcoming', kind: 'all', ...initialFilters });
   const [fallback, setFallback] = useState(null);
   const [location, setLocation] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -31,6 +31,7 @@ export default function useEvents(city, buildParams, initialFilters = {}) {
         source: filters.source,
         hobby: filters.hobby || '',
         when: filters.when || 'upcoming',
+        kind: filters.kind && filters.kind !== 'all' ? filters.kind : '',
         page,
         size: pagination.size,
       });

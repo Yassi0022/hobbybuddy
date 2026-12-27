@@ -38,6 +38,12 @@ public class EventDTO {
     private String meetingPoint;        // where the group meets, if known
     private String priceLabel;          // verified price label, null if unverified
     private String attribution;         // source attribution line, if required
+    private String kind;                // "activity" | "nightlife" (serate) | "culture"
+    private String levelLabel;
+    private String durationLabel;
+    private String bringLabel;
+    private String recurringLabel;
+    private boolean proposal;           // honest "cerca compagni" slot, no organizer
 
     public EventDTO() {}
 
@@ -80,6 +86,13 @@ public class EventDTO {
         dto.setMeetingPoint(entity.getMeetingPoint());
         dto.setPriceLabel(entity.getPriceLabel());
         dto.setAttribution(entity.getAttribution());
+        dto.setKind(entity.getKind() != null ? entity.getKind() : "activity");
+        dto.setLevelLabel(entity.getLevelLabel());
+        dto.setDurationLabel(entity.getDurationLabel());
+        dto.setBringLabel(entity.getBringLabel());
+        dto.setRecurringLabel(entity.getRecurringLabel());
+        dto.setProposal(entity.getExternalId() != null
+                && entity.getExternalId().startsWith("proposal:"));
         dto.setTeaser(false);
         if (entity.getCreatedBy() != null) {
             Map<String, Object> cb = new LinkedHashMap<>();
@@ -114,6 +127,7 @@ public class EventDTO {
         dto.setMeetingPoint((String) data.get("meetingPoint"));
         dto.setPriceLabel((String) data.get("priceLabel"));
         dto.setAttribution((String) data.get("attribution"));
+        dto.setKind((String) data.getOrDefault("kind", "culture"));
         dto.setTeaser(false);
         dto.setCreatedBy(null);
         return dto;
@@ -183,4 +197,16 @@ public class EventDTO {
     public void setPriceLabel(String priceLabel) { this.priceLabel = priceLabel; }
     public String getAttribution() { return attribution; }
     public void setAttribution(String attribution) { this.attribution = attribution; }
+    public String getKind() { return kind; }
+    public void setKind(String kind) { this.kind = kind; }
+    public String getLevelLabel() { return levelLabel; }
+    public void setLevelLabel(String levelLabel) { this.levelLabel = levelLabel; }
+    public String getDurationLabel() { return durationLabel; }
+    public void setDurationLabel(String durationLabel) { this.durationLabel = durationLabel; }
+    public String getBringLabel() { return bringLabel; }
+    public void setBringLabel(String bringLabel) { this.bringLabel = bringLabel; }
+    public String getRecurringLabel() { return recurringLabel; }
+    public void setRecurringLabel(String recurringLabel) { this.recurringLabel = recurringLabel; }
+    public boolean isProposal() { return proposal; }
+    public void setProposal(boolean proposal) { this.proposal = proposal; }
 }

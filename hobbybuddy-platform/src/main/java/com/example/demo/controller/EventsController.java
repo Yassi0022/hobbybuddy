@@ -36,6 +36,8 @@ import java.util.*;
  *   source — "internal" | "external" | "all" (default: all)
  *   when   — "upcoming" (default) | "past". The main list never mixes in
  *            finished events; past events live in their own section.
+ *   kind   — "activity" (do together) | "culture" (watch/visit) | absent
+ *            = mixed 80/20 feed, activities first, culture capped.
  *   page   — page number (default: 0)
  *   size   — page size (default: 12, max: 50)
  */
@@ -75,6 +77,7 @@ public class EventsController {
             @RequestParam(required = false) String hobby,
             @RequestParam(defaultValue = "all") String source,
             @RequestParam(defaultValue = "upcoming") String when,
+            @RequestParam(required = false) String kind,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "12") int size,
             Authentication authentication) {
@@ -106,6 +109,10 @@ public class EventsController {
         Pageable pageable = PageRequest.of(effectivePage, effectiveSize);
 
         boolean past = "past".equalsIgnoreCase(when);
+        String kindFilter = "activity".equalsIgnoreCase(kind) ? "activity"
+                : "culture".equalsIgnoreCase(kind) ? "culture"
+                : "nightlife".equalsIgnoreCase(kind) ? "nightlife" : null;
+        if (!past) rollWeeklyProposals();
         java.time.LocalDateTime now = java.time.LocalDateTime.now();
         List<EventDTO> allEvents = new ArrayList<>();
         List<EventDTO> externalDtos = new ArrayList<>();
@@ -115,7 +122,8 @@ public class EventsController {
         // the internal listing below. Ticketmaster returns detached cards,
         // appended after. Upcoming only: a stale external row must never
         // leak into either section.
-        if (!past && ("all".equals(source) || "external".equals(source)) && resolvedCity != null) {
+        if (!past && !"activity".equals(kindFilter)
+                && ("all".equals(source) || "external".equals(source)) && resolvedCity != null) {
             for (ExternalEventsProvider provider : externalEventsProviders) {
                 if (!provider.isConfigured()) continue;
                 try {
@@ -135,9 +143,9 @@ public class EventsController {
             try {
                 String hobbyFilter = hobby != null && !hobby.isBlank() ? hobby : null;
                 Page<Event> internalPage = eventRepository.findPageByFiltersAndWindow(
-                        resolvedCity, hobbyFilter, past, now, pageable);
+                        resolvedCity, hobbyFilter, kindFilter, past, now, pageable);
                 long totalInternal = eventRepository.countByFiltersAndWindow(
-                        resolvedCity, hobbyFilter, past, now);
+                        resolvedCity, hobbyFilter, kindFilter, past, now);
 
                 for (Event event : internalPage.getContent()) {
                     allEvents.add(EventDTO.fromInternal(event, currentUserId));
@@ -158,6 +166,23 @@ public class EventsController {
         }
 
         allEvents.addAll(externalDtos);
+        // 80/10/10 rule on the mixed feed: activities dominate; serate
+        // and culture each get at most one card per eight activities
+        // (min 1 each when activities are present). Trimmed cards stay
+        // reachable via kind=nightlife / kind=culture.
+        if (!past && kindFilter == null) {
+            long activities = allEvents.stream()
+                    .filter(e -> "activity".equals(e.getKind())).count();
+            if (activities > 0) {
+                long eachAllowed = Math.max(1, activities / 8);
+                java.util.Map<String, Long> seen = new java.util.HashMap<>();
+                allEvents.removeIf(e -> {
+                    if ("activity".equals(e.getKind())) return false;
+                    long n = seen.merge(e.getKind(), 1L, Long::sum);
+                    return n > eachAllowed;
+                });
+            }
+        }
 
         // Blocked people never appear as faces to the viewer.
         if (currentUserId != null) {
@@ -175,6 +200,7 @@ public class EventsController {
         filters.put("hobby", hobby != null ? hobby : "");
         filters.put("source", source);
         filters.put("when", past ? "past" : "upcoming");
+        filters.put("kind", kindFilter != null ? kindFilter : "all");
         response.setFilters(filters);
 
         // Fallback
@@ -190,6 +216,27 @@ public class EventsController {
                 resolvedCity, hobby, source, allEvents.size());
 
         return ResponseEntity.ok(response);
+    }
+
+    /**
+     * Weekly "cerca compagni" proposals roll to their next weekly slot
+     * once passed, clearing last week's joiners: a new occurrence, not a
+     * stale card. No organizer is invented; joining means "ci sono".
+     */
+    private void rollWeeklyProposals() {
+        try {
+            java.time.LocalDateTime now = java.time.LocalDateTime.now();
+            for (Event proposal : eventRepository
+                    .findByExternalIdStartingWithAndArchivedFalseAndDateBefore("proposal:", now)) {
+                java.time.LocalDateTime next = proposal.getDate();
+                while (next.isBefore(now)) next = next.plusWeeks(1);
+                proposal.setDate(next);
+                if (proposal.getParticipants() != null) proposal.getParticipants().clear();
+                eventRepository.save(proposal);
+            }
+        } catch (Exception e) {
+            logger.warn("[Events] Proposal roll failed: {}", e.getMessage());
+        }
     }
 
     private static boolean isUpcoming(String isoDate, java.time.LocalDateTime now) {
@@ -212,7 +259,7 @@ public class EventsController {
     @GetMapping("/{id}")
     public ResponseEntity<?> getEvent(@PathVariable Long id, Authentication authentication) {
         Event event = eventRepository.findById(id).orElse(null);
-        if (event == null) {
+        if (event == null || event.isArchived()) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
                     .body(Map.of("error", "Event not found"));
         }
@@ -265,6 +312,15 @@ public class EventsController {
             }
             event.setCity(city);
             event.setHobbyCategory((String) payload.getOrDefault("hobbyCategory", "Social"));
+            String requestedKind = String.valueOf(payload.get("kind"));
+            event.setKind("culture".equalsIgnoreCase(requestedKind) ? "culture"
+                    : "nightlife".equalsIgnoreCase(requestedKind) ? "nightlife" : "activity");
+            event.setMeetingPoint((String) payload.get("meetingPoint"));
+            event.setPriceLabel((String) payload.get("priceLabel"));
+            event.setLevelLabel((String) payload.get("levelLabel"));
+            event.setDurationLabel((String) payload.get("durationLabel"));
+            event.setBringLabel((String) payload.get("bringLabel"));
+            event.setRecurringLabel((String) payload.get("recurringLabel"));
             event.setMaxParticipants(payload.get("maxParticipants") != null ?
                     ((Number) payload.get("maxParticipants")).intValue() : 20);
             event.setCreatedBy(creator);

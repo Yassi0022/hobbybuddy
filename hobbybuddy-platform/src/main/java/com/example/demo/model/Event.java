@@ -83,6 +83,27 @@ public class Event {
     @Column
     private String attribution;
 
+    // 80/20 feed model (27/12/2026): "activity" = do together (default,
+    // community + proposals), "culture" = watch/visit (theatre, concerts,
+    // exhibitions, spectator sport). Culture is capped in the main feed.
+    @Column(nullable = false, length = 16)
+    private String kind = "activity";
+
+    // Archived rows (excess culture seed) never appear in any listing but
+    // are kept for audit/rollback instead of being deleted.
+    @Column(nullable = false)
+    private boolean archived = false;
+
+    // Activity-card facts: level, duration, what to bring, weekly slot.
+    @Column(name = "level_label", length = 64)
+    private String levelLabel;
+    @Column(name = "duration_label", length = 64)
+    private String durationLabel;
+    @Column(name = "bring_label", length = 255)
+    private String bringLabel;
+    @Column(name = "recurring_label", length = 128)
+    private String recurringLabel;
+
     public Event() {}
 
     // Getters and Setters
@@ -195,6 +216,18 @@ public class Event {
     public void setPriceLabel(String priceLabel) { this.priceLabel = priceLabel; }
     public String getAttribution() { return attribution; }
     public void setAttribution(String attribution) { this.attribution = attribution; }
+    public String getKind() { return kind; }
+    public void setKind(String kind) { this.kind = kind; }
+    public boolean isArchived() { return archived; }
+    public void setArchived(boolean archived) { this.archived = archived; }
+    public String getLevelLabel() { return levelLabel; }
+    public void setLevelLabel(String levelLabel) { this.levelLabel = levelLabel; }
+    public String getDurationLabel() { return durationLabel; }
+    public void setDurationLabel(String durationLabel) { this.durationLabel = durationLabel; }
+    public String getBringLabel() { return bringLabel; }
+    public void setBringLabel(String bringLabel) { this.bringLabel = bringLabel; }
+    public String getRecurringLabel() { return recurringLabel; }
+    public void setRecurringLabel(String recurringLabel) { this.recurringLabel = recurringLabel; }
 
     public LocalDateTime getCreatedAt() {
         return createdAt;

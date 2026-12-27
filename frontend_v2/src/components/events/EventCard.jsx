@@ -13,6 +13,8 @@ export default function EventCard({ event, onJoin, onLeave }) {
     full = false,
     joined = false, source = 'internal', externalUrl = null, createdBy = null,
     participants = [], meetingPoint = null, priceLabel = null, sourceName = null,
+    kind = 'activity', levelLabel = null, durationLabel = null,
+    bringLabel = null, recurringLabel = null, proposal = false,
   } = event;
 
   const parsedDate = date ? new Date(date) : null;
@@ -28,6 +30,21 @@ export default function EventCard({ event, onJoin, onLeave }) {
     : null;
 
   const isFull = Boolean(full);
+
+  // Location always in the same order: Via -> Zona -> Città.
+  const locParts = String(location || '').split(',').map((x) => x.trim()).filter(Boolean);
+  const cityName = city || (locParts.length > 1 ? locParts[locParts.length - 1] : '');
+  const locCore = locParts.filter((x, i) => !(i === locParts.length - 1 && x.toLowerCase() === String(cityName).toLowerCase()));
+  const streetIdx = locCore.findIndex((x) => /^(via|corso|piazza|viale|largo|lungomare|strada)\b/i.test(x));
+  const viaName = streetIdx >= 0 ? locCore[streetIdx] : (locCore[0] || '');
+  const zonaName = locCore.filter((_, i) => i !== (streetIdx >= 0 ? streetIdx : 0)).join(', ');
+  // One elegant location line, always Via -> Zona -> Città (no bullet list).
+  const locationLine = [viaName, zonaName, cityName].filter(Boolean).join(' · ');
+  const priceText = (priceLabel || externalUrl)
+    ? (kind === 'culture' || kind === 'nightlife'
+      ? (priceLabel ? (kind === 'culture' ? `Biglietti ${priceLabel}` : priceLabel) : 'Dettagli sul sito ufficiale')
+      : (priceLabel || 'Gratis'))
+    : null;
 
   // Real faces only, never placeholder people and never a participant
   // counter: low numbers read as "empty". Warm qualitative label instead.
@@ -76,7 +93,9 @@ export default function EventCard({ event, onJoin, onLeave }) {
 
       <div className="hb-event-body">
         <div className="event-card-badges" style={{ marginBottom: 8 }}>
-          <span className={`event-card-badge-type ${source}`}>{source === 'external' ? 'Public' : 'Local'}</span>
+          <span className={`event-card-badge-type ${source}`}>
+            {proposal ? 'Cerca compagni' : kind === 'culture' ? 'Cultura' : kind === 'nightlife' ? 'Serata' : 'Attività insieme'}
+          </span>
           {hobbyCategory && <span className="event-card-badge-hobby">{hobbyCategory}</span>}
         </div>
 
@@ -86,17 +105,20 @@ export default function EventCard({ event, onJoin, onLeave }) {
         {description && <p className="event-card-desc">{description}</p>}
 
         <div className="event-card-meta">
-          {location && <span><i className="fas fa-location-dot"></i> {location}</span>}
-          {city && <span>{city}</span>}
-          {createdBy?.name && <span>Hosted by {createdBy.name}</span>}
-          {meetingPoint && <span><i className="fas fa-people-group"></i> {meetingPoint}</span>}
-          {(priceLabel || externalUrl) && (
-            <span>
-              <i className="fas fa-ticket"></i>{' '}
-              {priceLabel ? `Biglietti ${priceLabel}` : 'Biglietti sul sito ufficiale'}
-              {sourceName ? ` · ${sourceName}` : ''}
-            </span>
+          {locationLine && <span><i className="fas fa-location-dot" aria-hidden="true"></i> {locationLine}</span>}
+          {meetingPoint && <span><i className="fas fa-people-group" aria-hidden="true"></i> Ritrovo: {meetingPoint}</span>}
+          {(recurringLabel || levelLabel) && (
+            <span><i className="fas fa-repeat" aria-hidden="true"></i> {[recurringLabel, levelLabel].filter(Boolean).join(' · ')}</span>
           )}
+          {(durationLabel || (priceText && kind !== 'culture')) && (
+            <span><i className="fas fa-clock" aria-hidden="true"></i> {[durationLabel, kind !== 'culture' ? priceText : null].filter(Boolean).join(' · ')}</span>
+          )}
+          {bringLabel && <span><i className="fas fa-bag-shopping" aria-hidden="true"></i> Porta: {bringLabel}</span>}
+          {kind === 'culture' && priceText && (
+            <span><i className="fas fa-ticket" aria-hidden="true"></i> {priceText}{sourceName ? ` · ${sourceName}` : ''}</span>
+          )}
+          {createdBy?.name && <span>Hosted by {createdBy.name}</span>}
+          {proposal && <span className="hb-event-note">Nessun organizzatore: chi si unisce si coordina insieme</span>}
         </div>
 
         {source === 'internal' && (
@@ -112,32 +134,31 @@ export default function EventCard({ event, onJoin, onLeave }) {
 
         <div className="event-card-actions" style={{ marginTop: 16 }}>
           {isPast ? (
-            <button className="btn-secondary" disabled style={{ flex: 1 }}>Event ended</button>
+            <button className="btn-primary hb-event-join-btn" disabled>Event ended</button>
           ) : source === 'external' ? (
-            <button className="btn-secondary" onClick={handleAction} style={{ flex: 1 }}>
-              Get tickets <i className="fas fa-arrow-up-right-from-square" style={{ fontSize: '0.7rem' }}></i>
-            </button>
+            <button className="btn-primary hb-event-join-btn" onClick={handleAction}>Join event</button>
           ) : joined ? (
             confirmLeave ? (
               <>
-                <button className="btn-primary" onClick={handleAction} disabled={!onLeave} style={{ flex: 1 }}>
+                <button className="btn-primary hb-event-join-btn" onClick={handleAction} disabled={!onLeave}>
                   Leave this event?
                 </button>
-                <button className="btn-secondary" onClick={() => setConfirmLeave(false)} style={{ flex: 1 }}>
+                <button className="btn-secondary hb-event-join-btn hb-event-stay-btn" onClick={() => setConfirmLeave(false)}>
                   Stay
                 </button>
               </>
             ) : (
-              <button className="btn-secondary" onClick={handleAction} disabled={!onLeave} style={{ flex: 1 }}>
-                <i className="fas fa-check"></i> You're in — tap to leave
-              </button>
+              <button className="btn-primary hb-event-join-btn" onClick={handleAction} disabled={!onLeave}><i className="fas fa-check"></i> You're in — tap to leave</button>
             )
           ) : (
-            <button className="btn-primary" onClick={handleAction} disabled={isFull} style={{ flex: 1 }}>
-              {isFull ? 'Event full' : 'Join event'}
-            </button>
+            <button className="btn-primary hb-event-join-btn" onClick={handleAction} disabled={isFull}>{isFull ? 'Event full' : 'Join event'}</button>
           )}
         </div>
+        {source === 'internal' && externalUrl && !isPast && (
+          <p className="hb-event-tickets">
+            <a href={externalUrl} target="_blank" rel="noopener noreferrer">Biglietti sul sito ufficiale <i className="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
+          </p>
+        )}
         {source === 'internal' && !joined && !isPast && (
           <p style={{ margin: '8px 0 0', fontSize: '0.75rem', color: 'var(--hb-muted)' }}>
             Joining shows your first name among the attendees.

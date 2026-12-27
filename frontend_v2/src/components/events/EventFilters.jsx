@@ -5,6 +5,13 @@ import { HOBBIES_LIST } from '../../utils/constants';
  * Source tabs + hobby filter.
  */
 export default function EventFilters({ filters, onChange, onApply }) {
+  // 80/20 product rule: activities to do together first, culture second.
+  const kinds = [
+    { value: 'all', label: 'Tutto' },
+    { value: 'activity', label: 'Attività insieme' },
+    { value: 'nightlife', label: 'Serate' },
+    { value: 'culture', label: 'Cultura' },
+  ];
   const sources = [
     { value: 'all', label: 'All' },
     { value: 'internal', label: 'Local' },
@@ -20,6 +27,21 @@ export default function EventFilters({ filters, onChange, onApply }) {
 
   return (
     <div className="event-filters-bar">
+      {/* Kind tabs: Attività / Cultura */}
+      <div className="event-filters-sources" role="tablist" aria-label="Tipo di evento">
+        {kinds.map(k => (
+          <button
+            key={k.value}
+            role="tab"
+            aria-selected={(filters.kind || 'all') === k.value}
+            className={`event-filters-tab${(filters.kind || 'all') === k.value ? ' active' : ''}`}
+            onClick={() => { onChange('kind', k.value); onApply(0); }}
+          >
+            {k.label}
+          </button>
+        ))}
+      </div>
+
       {/* Source tabs */}
       <div className="event-filters-sources">
         {sources.map(s => (

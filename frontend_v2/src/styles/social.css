@@ -143,3 +143,18 @@ body{background:var(--hb-cream)}
 .hb-nav-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--hb-rose);margin-left:8px;flex-shrink:0}
 .hb-nav-dot-heart{position:absolute;top:2px;right:2px;margin:0;border:2px solid #fff}
 .hb-nav-dot-tab{position:absolute;top:2px;right:calc(50% - 18px);margin:0;border:2px solid #fff}
+
+
+/* Event cards: v1 look, homogeneous — same chips, elegant icon rows
+   (no bullet list), location Via · Zona · Città, identical Join event button */
+.event-card .event-card-badge-type,.event-card .event-card-badge-hobby{background:#fff1e6;color:var(--hb-warm)}
+.event-card .event-card-title{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.event-card-meta{flex-direction:column;align-items:flex-start;gap:7px;list-style:none}
+.event-card-meta span{display:flex;align-items:baseline;gap:8px;line-height:1.45}
+.event-card-meta span i{width:16px;flex-shrink:0;text-align:center;color:var(--hb-warm);font-size:.82rem}
+.event-card-meta .hb-event-note{color:var(--hb-muted)}
+.hb-event-join-btn{flex:1;height:52px;min-height:52px;border:none;border-radius:999px;background:linear-gradient(135deg,var(--hb-warm),var(--hb-rose));color:#fff;font-weight:900;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}
+.hb-event-join-btn:disabled{opacity:.55;cursor:default}
+.hb-event-stay-btn{background:#fff;color:var(--hb-ink);border:1px solid var(--hb-line)}
+.hb-event-tickets{margin:10px 0 0;text-align:center;font-size:.8rem;font-weight:700}
+.hb-event-tickets a{color:var(--hb-warm);text-decoration:none}
