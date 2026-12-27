@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/useAuth';
 
@@ -17,6 +17,8 @@ const TABS = [
 
 export default function Navbar({ brandLink = '/dashboard', showLinks }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const menuRef = useRef(null);
+  const burgerRef = useRef(null);
   const location = useLocation();
   const navigate = useNavigate();
   const { logout } = useAuth();
@@ -36,6 +38,18 @@ export default function Navbar({ brandLink = '/dashboard', showLinks }) {
   const isActive = (path) => location.pathname === path;
   const close = () => setMobileOpen(false);
 
+  // Floating Warm Card: Escape closes and returns focus to the burger;
+  // opening moves focus to the first menu link.
+  useEffect(() => {
+    if (!mobileOpen) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') { close(); burgerRef.current?.focus(); }
+    };
+    document.addEventListener('keydown', onKey);
+    menuRef.current?.querySelector('a')?.focus();
+    return () => document.removeEventListener('keydown', onKey);
+  }, [mobileOpen]);
+
   const handleSignOut = () => {
     close();
     logout();
@@ -50,17 +64,24 @@ export default function Navbar({ brandLink = '/dashboard', showLinks }) {
             <i className="fas fa-users"></i><span>HobbyBuddy</span>
           </Link>
 
-          <ul className={`nav-menu${mobileOpen ? ' active' : ''}`}>
+          <ul id="hb-floating-menu" ref={menuRef} className={`nav-menu hb-floating-menu${mobileOpen ? ' active' : ''}`} aria-label="Menu">
+            <li className="hb-menu-profile" aria-hidden="true">
+              <span className="hb-menu-avatar">{initial}</span>
+              <span className="hb-menu-greeting">
+                <strong>Ciao, {userName}</strong>
+                <small>Find your people</small>
+              </span>
+            </li>
             {links.map(link => (
               <li key={link.to}>
-                <Link to={link.to} className={isActive(link.to) ? 'active' : ''} onClick={close}>
+                <Link to={link.to} className={isActive(link.to) ? 'active' : ''} aria-current={isActive(link.to) ? 'page' : undefined} onClick={close}>
                   {link.icon && <i className={`fas ${link.icon}`} aria-hidden="true"></i>}
                   {link.label}
                 </Link>
               </li>
             ))}
             <li>
-              <Link to="/help" className={isActive('/help') ? 'active' : ''} onClick={close}>
+              <Link to="/help" className={isActive('/help') ? 'active' : ''} aria-current={isActive('/help') ? 'page' : undefined} onClick={close}>
                 <i className="fas fa-circle-question" aria-hidden="true"></i>Help
               </Link>
             </li>
@@ -69,6 +90,7 @@ export default function Navbar({ brandLink = '/dashboard', showLinks }) {
                 <i className="fas fa-right-from-bracket" aria-hidden="true"></i>Sign out
               </a>
             </li>
+            <li className="hb-menu-brand" aria-hidden="true">HobbyBuddy</li>
           </ul>
 
           <div className="hb-header-actions">
@@ -85,10 +107,13 @@ export default function Navbar({ brandLink = '/dashboard', showLinks }) {
               {initial}
             </Link>
             <button
+              ref={burgerRef}
               className={`hamburger${mobileOpen ? ' active' : ''}`}
               onClick={() => setMobileOpen(o => !o)}
               aria-label="Toggle navigation menu"
               aria-expanded={mobileOpen}
+              aria-controls="hb-floating-menu"
+              aria-haspopup="true"
             >
               <span></span><span></span><span></span>
             </button>
@@ -97,7 +122,7 @@ export default function Navbar({ brandLink = '/dashboard', showLinks }) {
       </nav>
 
       {mobileOpen && (
-        <div onClick={close} style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, zIndex: 999, background: 'rgba(0,0,0,0.3)' }} />
+        <div onClick={close} style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, zIndex: 999, background: 'rgba(26,26,46,0.12)' }} />
       )}
 
       <nav className="hb-tabbar" aria-label="Primary">
