@@ -28,18 +28,27 @@ public class FunnelEvent {
     @Column(length = 255)
     private String path;
 
+    /** Acquisition channel from ?src= (sanitized, e.g. whatsapp, qr-unipa). */
+    @Column(length = 64)
+    private String src;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
 
     public FunnelEvent() {}
     public FunnelEvent(String eventName, String sessionHash, String path) {
+        this(eventName, sessionHash, path, null);
+    }
+    public FunnelEvent(String eventName, String sessionHash, String path, String src) {
         this.eventName = eventName;
         this.sessionHash = sessionHash;
         this.path = path;
+        this.src = src;
     }
     public Long getId() { return id; }
     public String getEventName() { return eventName; }
     public String getSessionHash() { return sessionHash; }
     public String getPath() { return path; }
+    public String getSrc() { return src; }
     public LocalDateTime getCreatedAt() { return createdAt; }
 }

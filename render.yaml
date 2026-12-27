@@ -95,6 +95,11 @@ services:
       # Not declared: TICKETMASTER_API_KEY does not exist live yet
       # (owner must create the Ticketmaster developer account/key).
       # Declare it here as sync: false once it is set in the dashboard.
+      # JamBase adapter is deployed inert: owner creates a free developer
+      # account at data.jambase.com and pastes the key here in Render env
+      # (never in the repo/frontend). Internal cap 800 calls/month.
+      - key: JAMBASE_API_KEY
+        sync: false
 
   # ── Service 2: Python matching engine (FastAPI) ───────────────────
   - type: web

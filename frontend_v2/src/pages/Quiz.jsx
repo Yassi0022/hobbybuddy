@@ -42,6 +42,12 @@ export default function Quiz() {
   // attaches them. A returning guest resumes where they left off.
   useEffect(() => {
     trackFunnel('quiz_view');
+    // Arriving from an event RSVP (/quiz?next=/events/42): remember where
+    // to return after registration so the funnel ends back at the event.
+    const next = new URLSearchParams(window.location.search).get('next');
+    if (next && next.startsWith('/') && !next.startsWith('//')) {
+      sessionStorage.setItem('hb_next', next);
+    }
   }, []);
 
   const currentQ = QUESTIONS[currentIdx];
@@ -304,6 +310,20 @@ export default function Quiz() {
                 Vibe {Math.floor(currentIdx / 4) + 1}/5: {TRAIT_VIBE_LABELS[traitIdx]}
               </div>
               <p className="quiz-card-question">{questionText}</p>
+              {currentIdx > 0 && (
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  style={{ marginBottom: 16, padding: '8px 16px' }}
+                  onClick={() => {
+                    const prev = currentIdx - 1;
+                    setCurrentIdx(prev);
+                    setProgress(Math.round((prev / TOTAL) * 100));
+                  }}
+                >
+                  ← Indietro
+                </button>
+              )}
               <div className="quiz-scale">
                 <div className="quiz-scale-labels">
                   <span>Strongly disagree</span>
@@ -354,6 +374,14 @@ export default function Quiz() {
                 ))}
               </div>
             </div>
+            <button
+              type="button"
+              className="btn-secondary"
+              style={{ marginBottom: 12, padding: '8px 16px' }}
+              onClick={() => { setCurrentIdx(TOTAL - 1); setScreen('quiz'); }}
+            >
+              ← Indietro alle domande
+            </button>
             <h1 className={styles.hobbiesTitle}>What are your hobbies?</h1>
             <p className={styles.hobbiesSubtitle} style={{ color: 'var(--color-text-light)' }}>Pick 3–5 things you love doing.</p>
 

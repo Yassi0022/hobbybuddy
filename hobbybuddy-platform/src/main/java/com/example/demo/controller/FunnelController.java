@@ -48,8 +48,21 @@ public class FunnelController {
         // Only the path, never a query string (it can carry tokens/refs).
         int q = path.indexOf('?');
         if (q >= 0) path = path.substring(0, q);
-        funnelEvents.save(new FunnelEvent(event, sha256Hex(sessionId), path.isBlank() ? null : path));
+        funnelEvents.save(new FunnelEvent(event, sha256Hex(sessionId),
+                path.isBlank() ? null : path, sanitizeSrc(body.get("src"))));
         return ResponseEntity.accepted().body(Map.of("recorded", true));
+    }
+
+    /**
+     * Acquisition channel (?src=whatsapp, qr-unipa, ig-reel...): kept only
+     * as a short lowercase slug so a crafted link cannot stuff free text,
+     * tokens or PII into the funnel table.
+     */
+    static String sanitizeSrc(Object raw) {
+        if (!(raw instanceof String s)) return null;
+        String slug = s.trim().toLowerCase(java.util.Locale.ROOT);
+        if (slug.length() > 64 || !slug.matches("[a-z0-9][a-z0-9_-]*")) return null;
+        return slug;
     }
 
     static String sha256Hex(String value) {

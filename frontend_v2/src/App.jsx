@@ -16,6 +16,7 @@ const loadQuiz = () => import('./pages/Quiz');
 const loadDashboard = () => import('./pages/Dashboard');
 const loadDiscoverPage = () => import('./pages/DiscoverPage');
 const loadEventsPage = () => import('./pages/EventsPage');
+const loadEventDetail = () => import('./pages/EventDetail');
 const loadProfile = () => import('./pages/Profile');
 const loadPrivacy = () => import('./pages/Privacy');
 const loadTerms = () => import('./pages/Terms');
@@ -38,6 +39,7 @@ const Quiz = lazy(loadQuiz);
 const Dashboard = lazy(loadDashboard);
 const DiscoverPage = lazy(loadDiscoverPage);
 const EventsPage = lazy(loadEventsPage);
+const EventDetail = lazy(loadEventDetail);
 const Profile = lazy(loadProfile);
 const Privacy = lazy(loadPrivacy);
 const Terms = lazy(loadTerms);
@@ -56,7 +58,7 @@ const InviteFriends = lazy(loadInviteFriends);
 const WelcomeTour = lazy(loadWelcomeTour);
 const PAGE_LOADERS = [
   loadLogin, loadRegister, loadQuiz, loadDashboard, loadDiscoverPage,
-  loadEventsPage, loadProfile, loadPrivacy, loadTerms, loadMessagesPage,
+  loadEventsPage, loadEventDetail, loadProfile, loadPrivacy, loadTerms, loadMessagesPage,
   loadProfileView, loadMatchesPage, loadVerifyEmail, loadForgotPassword,
   loadResetPassword, loadFAQ, loadHelp, loadContact, loadCookiePolicy,
   loadNotFound, loadInviteFriends, loadWelcomeTour,
@@ -95,7 +97,8 @@ function PageFallback() {
   // obvious a new page is loading.
   const path = window.location.pathname;
   const title = PAGE_TITLES[path]
-    || (path.startsWith('/profile/') ? 'Profile' : 'HobbyBuddy');
+    || (path.startsWith('/profile/') ? 'Profile'
+      : path.startsWith('/events/') ? 'Evento' : 'HobbyBuddy');
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12, justifyContent: 'center', alignItems: 'center', minHeight: '100vh' }} role="status" aria-label={`Loading ${title}`}>
       <div className="spinner-border"></div>
@@ -160,6 +163,7 @@ function App() {
           <Route path="/discover" element={<DiscoverPage />} />
           <Route path="/matches" element={<MatchesPage />} />
           <Route path="/events" element={<EventsPage />} />
+          <Route path="/events/:id" element={<EventDetail />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/profile/:id" element={<ProfileView />} />
           <Route path="/privacy" element={<Privacy />} />

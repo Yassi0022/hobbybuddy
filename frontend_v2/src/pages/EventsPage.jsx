@@ -1,5 +1,5 @@
-import { useState, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useCallback, useEffect, useRef } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
 import useLocation from '../hooks/useLocation';
 import useEvents from '../hooks/useEvents';
@@ -30,6 +30,18 @@ export default function EventsPage() {
     setFilter, goToPage, refetch,
   } = useEvents(city, buildParams);
 
+  const [searchParams] = useSearchParams();
+  const cityParamApplied = useRef(false);
+  // Landing CTA lands here as /events?city=Palermo: honour it once, even
+  // for guests (value before account), without fighting later manual picks.
+  useEffect(() => {
+    const cityParam = searchParams.get('city');
+    if (cityParam && !cityParamApplied.current) {
+      cityParamApplied.current = true;
+      setManualCity(cityParam);
+    }
+  }, [searchParams, setManualCity]);
+
   const [showCityInput, setShowCityInput] = useState(false);
   const [pendingCity, setPendingCity] = useState('');
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -52,6 +64,11 @@ export default function EventsPage() {
   }, [goToPage]);
 
   const handleJoinEvent = useCallback(async (eventId) => {
+    if (!token) {
+      // Looking is public; RSVP needs a verified account. Quiz first.
+      navigate(`/quiz?next=${encodeURIComponent(`/events/${eventId}`)}`);
+      return;
+    }
     try {
       // Absolute URL: the old relative "/api/events/…/join" only worked in
       // dev via the Vite proxy, and authFetch prepends no base. In
@@ -73,7 +90,7 @@ export default function EventsPage() {
     } catch {
       showToast('Could not join the event — check your connection', 'error');
     }
-  }, [authFetch, refetch]);
+  }, [authFetch, refetch, token, navigate]);
 
   const handleLeaveEvent = useCallback(async (eventId) => {
     try {
@@ -98,10 +115,7 @@ export default function EventsPage() {
     refetch();
   }, [refetch]);
 
-  if (!token) {
-    navigate('/login');
-    return null;
-  }
+  // Guests browse freely (public listing); only RSVP/create need account.
 
   const totalPages = pagination?.totalPages || 0;
 
@@ -113,7 +127,17 @@ export default function EventsPage() {
         <div className="orb orb-3"></div>
       </div>
 
-      <Navbar />
+      {token ? <Navbar /> : (
+        <nav className="navbar navbar-solid">
+          <div className="nav-container">
+            <Link to="/" className="logo"><i className="fas fa-users" aria-hidden="true" /><span>HobbyBuddy</span></Link>
+            <span style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
+              <Link to="/quiz" style={{ fontWeight: 800 }}>Quiz hobby</Link>
+              <Link to="/login" style={{ fontWeight: 800 }}>Accedi</Link>
+            </span>
+          </div>
+        </nav>
+      )}
 
       <div className="hb-page-wide">
 
@@ -126,9 +150,15 @@ export default function EventsPage() {
               {city ? `Discover events in ${city}` : 'Discover local events near you'}
             </p>
           </div>
-          <button className="btn-primary" onClick={() => setShowCreateModal(true)} style={{ minWidth: 160 }}>
-            <i className="fas fa-plus"></i> Create event
-          </button>
+          {token ? (
+            <button className="btn-primary" onClick={() => setShowCreateModal(true)} style={{ minWidth: 160 }}>
+              <i className="fas fa-plus"></i> Create event
+            </button>
+          ) : (
+            <Link to="/quiz" className="btn-primary" style={{ minWidth: 160, textAlign: 'center', textDecoration: 'none', padding: '12px 18px' }}>
+              Inizia dai tuoi hobby (1 minuto)
+            </Link>
+          )}
         </div>
 
         {/* ── Location bar ── */}

@@ -12,6 +12,29 @@ import { API_BASE_URL } from './constants';
  * must also be added to the backend allowlist (FunnelController).
  */
 const SESSION_KEY = 'hobbybuddy_funnel_session';
+const SRC_KEY = 'hobbybuddy_src';
+
+/**
+ * Acquisition channel from ?src= (whatsapp, ig-reel, qr-unipa...).
+ * Captured once on arrival and kept for the session so later steps
+ * (quiz, registration, share) still attribute to the channel that
+ * brought the visitor. Only a short lowercase slug is ever sent.
+ */
+export function captureSrc() {
+  try {
+    const raw = new URLSearchParams(window.location.search).get('src');
+    if (raw) {
+      const slug = raw.trim().toLowerCase();
+      if (/^[a-z0-9][a-z0-9_-]{0,63}$/.test(slug)) {
+        sessionStorage.setItem(SRC_KEY, slug);
+        return slug;
+      }
+    }
+    return sessionStorage.getItem(SRC_KEY);
+  } catch {
+    return null;
+  }
+}
 
 function sessionId() {
   try {
@@ -33,6 +56,7 @@ export function trackFunnel(event) {
       event,
       sessionId: sessionId(),
       path: window.location.pathname,
+      src: captureSrc(),
     });
     fetch(`${API_BASE_URL}/api/funnel/events`, {
       method: 'POST',

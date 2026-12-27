@@ -71,4 +71,6 @@ public interface EventRepository extends JpaRepository<Event, Long> {
                                  @Param("now") java.time.LocalDateTime now);
 
     void deleteByCreatedBy(com.example.demo.model.User user);
+
+    java.util.Optional<Event> findByExternalId(String externalId);
 }

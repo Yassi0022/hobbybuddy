@@ -125,7 +125,13 @@ export default function Register() {
       // If the server returned a token, the user is auto-verified — go straight to quiz or dashboard
       if (data?.token) {
         showToast(hasGuestQuiz ? 'Account created — your vibe is saved!' : 'Account created! Welcome to HobbyBuddy.', 'success');
-        navigate(data.quizCompleted ? '/dashboard' : '/quiz');
+        const next = sessionStorage.getItem('hb_next');
+        if (next && next.startsWith('/') && !next.startsWith('//')) {
+          sessionStorage.removeItem('hb_next');
+          navigate(next);
+        } else {
+          navigate(data.quizCompleted ? '/dashboard' : '/quiz');
+        }
         return;
       }
       // No token yet: the account needs email verification first.

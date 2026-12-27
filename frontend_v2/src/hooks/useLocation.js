@@ -24,7 +24,7 @@ const LNG_STORAGE_KEY = 'hb_lng';
  * stores result, and lets the user override with manual city input anytime.
  */
 export default function useLocation() {
-  const { authFetch } = useAuth();
+  const { authFetch, token } = useAuth();
   // The manual city (typed by the user, persisted) and the profile city
   // (fetched once on mount) are kept SEPARATE. The old code stored a
   // single `city` that "explore all" wiped — including the persisted
@@ -53,6 +53,10 @@ export default function useLocation() {
   // Pick up the city saved in the profile. A manual city always wins and
   // is never overwritten by the profile.
   useEffect(() => {
+    // Guests browse public events without an account: never call the
+    // authenticated profile endpoint for them (its 401 would bounce a
+    // guest to /login and kill the value-before-account funnel).
+    if (!token) return undefined;
     let cancelled = false;
     authFetch(`${API_BASE_URL}/api/users/me`)
       .then((res) => (res.ok ? res.json() : null))
@@ -61,7 +65,7 @@ export default function useLocation() {
       })
       .catch(() => { /* no profile city: the pill stays "Set your city" */ });
     return () => { cancelled = true; };
-  }, [authFetch]);
+  }, [authFetch, token]);
 
   // Try geolocation once per session (non-blocking)
   const requestGeolocation = useCallback(() => {

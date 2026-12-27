@@ -6,6 +6,7 @@ import com.example.demo.model.User;
 import com.example.demo.repository.EventRepository;
 import com.example.demo.repository.UserRepository;
 import com.example.demo.service.ExternalEventsProvider;
+import com.example.demo.service.BlockService;
 import com.example.demo.service.LocationService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -55,8 +56,13 @@ public class EventsController {
     @Autowired
     private LocationService locationService;
 
+    // All external providers (Ticketmaster, JamBase): each is inert until
+    // its server-side key exists, so an unconfigured one is skipped.
     @Autowired
-    private ExternalEventsProvider externalEventsProvider;
+    private List<ExternalEventsProvider> externalEventsProviders;
+
+    @Autowired
+    private BlockService blockService;
 
     // ── List events ──────────────────────────────────────────────────
 
@@ -99,6 +105,27 @@ public class EventsController {
         boolean past = "past".equalsIgnoreCase(when);
         java.time.LocalDateTime now = java.time.LocalDateTime.now();
         List<EventDTO> allEvents = new ArrayList<>();
+        List<EventDTO> externalDtos = new ArrayList<>();
+
+        // External providers run FIRST: JamBase syncs rows into the events
+        // table (throttled, capped), so a fresh sync is already visible in
+        // the internal listing below. Ticketmaster returns detached cards,
+        // appended after. Upcoming only: a stale external row must never
+        // leak into either section.
+        if (!past && ("all".equals(source) || "external".equals(source)) && resolvedCity != null) {
+            for (ExternalEventsProvider provider : externalEventsProviders) {
+                if (!provider.isConfigured()) continue;
+                try {
+                    List<Map<String, Object>> external = provider.searchEvents(resolvedCity, hobby, effectiveSize);
+                    for (Map<String, Object> ext : external) {
+                        EventDTO dto = EventDTO.fromExternal(ext);
+                        if (isUpcoming(dto.getDate(), now)) externalDtos.add(dto);
+                    }
+                } catch (Exception e) {
+                    logger.warn("[Events] External provider failed: {}", e.getMessage());
+                }
+            }
+        }
 
         // Internal events
         if ("all".equals(source) || "internal".equals(source)) {
@@ -127,20 +154,15 @@ public class EventsController {
             }
         }
 
-        // External events (append — no pagination blend, just add to the list).
-        // Upcoming only: external providers list future events, and a stale
-        // external row must never leak into either section.
-        if (!past && ("all".equals(source) || "external".equals(source)) && externalEventsProvider.isConfigured()) {
-            try {
-                if (resolvedCity != null) {
-                    List<Map<String, Object>> external = externalEventsProvider.searchEvents(resolvedCity, hobby, effectiveSize);
-                    for (Map<String, Object> ext : external) {
-                        EventDTO dto = EventDTO.fromExternal(ext);
-                        if (isUpcoming(dto.getDate(), now)) allEvents.add(dto);
-                    }
+        allEvents.addAll(externalDtos);
+
+        // Blocked people never appear as faces to the viewer.
+        if (currentUserId != null) {
+            java.util.Set<Long> hidden = blockService.hiddenUserIds(currentUserId);
+            if (!hidden.isEmpty()) {
+                for (EventDTO dto : allEvents) {
+                    dto.getParticipants().removeIf(face -> hidden.contains(face.get("id")));
                 }
-            } catch (Exception e) {
-                logger.warn("[Events] Failed to fetch external events: {}", e.getMessage());
             }
         }
 
@@ -178,6 +200,31 @@ public class EventsController {
                 return false;
             }
         }
+    }
+
+    // ── Public event detail (shareable link, no account to look) ────
+    // Privacy-safe: first names of consenting participants only, no email,
+    // no counters, no score. RSVP (join) still requires a verified account.
+
+    @GetMapping("/{id}")
+    public ResponseEntity<?> getEvent(@PathVariable Long id, Authentication authentication) {
+        Event event = eventRepository.findById(id).orElse(null);
+        if (event == null) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of("error", "Event not found"));
+        }
+        Long currentUserId = null;
+        if (authentication != null && authentication.isAuthenticated()
+                && !"anonymousUser".equals(authentication.getPrincipal())) {
+            currentUserId = userRepository.findByEmail(authentication.getName())
+                    .map(User::getId).orElse(null);
+        }
+        EventDTO dto = EventDTO.fromInternal(event, currentUserId);
+        if (currentUserId != null) {
+            java.util.Set<Long> hidden = blockService.hiddenUserIds(currentUserId);
+            dto.getParticipants().removeIf(face -> hidden.contains(face.get("id")));
+        }
+        return ResponseEntity.ok(dto);
     }
 
     // ── Create event ─────────────────────────────────────────────────
@@ -229,6 +276,11 @@ public class EventsController {
 
             event.setParticipants(new ArrayList<>());
             event.getParticipants().add(creator); // creator auto-joins
+            // Creating shows the same visibility notice as joining.
+            if (!creator.isEventVisibilityConsent()) {
+                creator.setEventVisibilityConsent(true);
+                userRepository.save(creator);
+            }
 
             eventRepository.save(event);
             logger.info("[Events] Created event '{}' in {} by user {}", title, location, creator.getId());
@@ -256,6 +308,14 @@ public class EventsController {
             User user = userRepository.findByEmail(authentication.getName())
                     .orElseThrow(() -> new RuntimeException("User not found"));
 
+            // RSVP requires a verified account: looking is public, joining
+            // a real-life group is not anonymous.
+            if (!user.isEmailVerified()) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                        "error", "Verifica la tua email per partecipare a un evento",
+                        "code", "email_not_verified"));
+            }
+
             if (event.getParticipants() == null) {
                 event.setParticipants(new ArrayList<>());
             }
@@ -278,6 +338,12 @@ public class EventsController {
 
             event.getParticipants().add(user);
             eventRepository.save(event);
+            // The join UI tells the user their first name will be visible
+            // among the attendees: that tap is the consent.
+            if (!user.isEventVisibilityConsent()) {
+                user.setEventVisibilityConsent(true);
+                userRepository.save(user);
+            }
 
             logger.info("[Events] User {} joined event {}", user.getId(), id);
             return ResponseEntity.ok(Map.of("message", "Joined event", "joined", true));
