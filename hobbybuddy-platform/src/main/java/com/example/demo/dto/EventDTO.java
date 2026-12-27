@@ -1,6 +1,8 @@
 package com.example.demo.dto;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -21,7 +23,11 @@ public class EventDTO {
     private String city;
     private String date;                // ISO-8601 string
     private int maxParticipants;
-    private int currentParticipants;
+    // No participant counter in the payload: low numbers read as "empty"
+    // and hurt more than they help. Faces are real participants only
+    // (id + first name, capped), plus a qualitative full flag.
+    private boolean full;
+    private List<Map<String, Object>> participants = new ArrayList<>();
     private boolean joined;
     private String source;              // "internal" | "external"
     private String externalUrl;         // null for internal events
@@ -44,8 +50,17 @@ public class EventDTO {
         dto.setCity(entity.getCity() != null ? entity.getCity() : entity.getLocation());
         dto.setDate(entity.getDate() != null ? entity.getDate().toString() : null);
         dto.setMaxParticipants(entity.getMaxParticipants() != null ? entity.getMaxParticipants() : 50);
-        int participants = entity.getParticipants() != null ? entity.getParticipants().size() : 0;
-        dto.setCurrentParticipants(participants);
+        int participantCount = entity.getParticipants() != null ? entity.getParticipants().size() : 0;
+        dto.setFull(participantCount >= dto.getMaxParticipants());
+        if (entity.getParticipants() != null) {
+            entity.getParticipants().stream().limit(8).forEach(participant -> {
+                Map<String, Object> face = new LinkedHashMap<>();
+                face.put("id", participant.getId());
+                String name = participant.getName() != null ? participant.getName().trim() : "";
+                face.put("name", name.isEmpty() ? "" : name.split("\\s+")[0]);
+                dto.getParticipants().add(face);
+            });
+        }
         dto.setJoined(currentUserId != null && entity.getParticipants() != null &&
                 entity.getParticipants().stream().anyMatch(p -> p.getId().equals(currentUserId)));
         dto.setSource("internal");
@@ -73,7 +88,7 @@ public class EventDTO {
         dto.setCity((String) data.getOrDefault("city", ""));
         dto.setDate((String) data.get("date"));
         dto.setMaxParticipants((int) data.getOrDefault("maxParticipants", 50));
-        dto.setCurrentParticipants((int) data.getOrDefault("currentParticipants", 0));
+        dto.setFull(false);
         dto.setJoined(false);
         dto.setSource("external");
         dto.setExternalUrl((String) data.get("externalUrl"));
@@ -115,8 +130,11 @@ public class EventDTO {
     public int getMaxParticipants() { return maxParticipants; }
     public void setMaxParticipants(int maxParticipants) { this.maxParticipants = maxParticipants; }
 
-    public int getCurrentParticipants() { return currentParticipants; }
-    public void setCurrentParticipants(int currentParticipants) { this.currentParticipants = currentParticipants; }
+    public boolean isFull() { return full; }
+    public void setFull(boolean full) { this.full = full; }
+
+    public List<Map<String, Object>> getParticipants() { return participants; }
+    public void setParticipants(List<Map<String, Object>> participants) { this.participants = participants; }
 
     public boolean isJoined() { return joined; }
     public void setJoined(boolean joined) { this.joined = joined; }

@@ -9,7 +9,7 @@ export default function EventCard({ event, onJoin, onLeave }) {
   const {
     id, title = '', description = '', hobbyCategory = '',
     location = '', city = '', date = null,
-    maxParticipants = 50, currentParticipants = 0,
+    full = false,
     joined = false, source = 'internal', externalUrl = null, createdBy = null,
     participants = [],
   } = event;
@@ -25,13 +25,22 @@ export default function EventCard({ event, onJoin, onLeave }) {
     ? parsedDate.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
     : null;
 
-  const spotsLeft = maxParticipants - currentParticipants;
-  const isFull = spotsLeft <= 0;
+  const isFull = Boolean(full);
 
-  const faces = (Array.isArray(participants) && participants.length
-    ? participants.map(p => (p.name || '?')[0]?.toUpperCase())
-    : Array.from({ length: Math.min(currentParticipants, 4) }, () => null)
-  ).slice(0, 4);
+  // Real faces only, never placeholder people and never a participant
+  // counter: low numbers read as "empty". Warm qualitative label instead.
+  const realParticipants = Array.isArray(participants)
+    ? participants.filter((p) => p && p.name)
+    : [];
+  const faces = realParticipants.slice(0, 4)
+    .map((p) => p.name.trim()[0]?.toUpperCase());
+  const stackLabel = isPast
+    ? 'This one already happened'
+    : joined
+      ? "You're in — see you there"
+      : realParticipants.length > 1
+        ? 'People are joining — come say hi'
+        : 'Be among the first';
   const hostInitial = createdBy?.name?.[0]?.toUpperCase();
 
   const handleAction = async () => {
@@ -73,16 +82,13 @@ export default function EventCard({ event, onJoin, onLeave }) {
         </div>
 
         {source === 'internal' && (
-          <div className="hb-avatar-stack" aria-label={`${currentParticipants} people going`}>
-            {hostInitial && <span className="hb-stack-face" aria-hidden="true">{hostInitial}</span>}
-            {faces.map((f, i) => (
-              <span key={i} className="hb-stack-face" aria-hidden="true">{f || '•'}</span>
-            ))}
-            <span className="hb-stack-label">
-              {currentParticipants > 0
-                ? `${currentParticipants} going${!isPast && spotsLeft > 0 && spotsLeft <= 5 ? ` · ${spotsLeft} spots left` : ''}${isFull ? ' · Full' : ''}`
-                : 'Be the first to join'}
-            </span>
+          <div className="hb-avatar-stack" aria-label={stackLabel}>
+            {faces.length > 0
+              ? faces.map((f, i) => (
+                <span key={i} className="hb-stack-face" aria-hidden="true">{f}</span>
+              ))
+              : hostInitial && <span className="hb-stack-face" aria-hidden="true">{hostInitial}</span>}
+            <span className="hb-stack-label">{stackLabel}{isFull && !isPast ? ' · Event full' : ''}</span>
           </div>
         )}
 
