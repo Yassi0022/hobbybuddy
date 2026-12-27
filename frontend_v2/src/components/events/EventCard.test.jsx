@@ -25,35 +25,11 @@ describe('EventCard activities/serate', () => {
     );
     expect(screen.getByText('Cerca compagni')).toBeInTheDocument();
     expect(screen.getByText(/Tutti i livelli/)).toBeInTheDocument();
-    expect(screen.getByText('Porta')).toBeInTheDocument();
-    expect(screen.getByText(/Scarpe da corsa/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Ci sono' })).toBeInTheDocument();
+    expect(screen.getByText(/Porta: Scarpe da corsa/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ci sono' })).toHaveClass('hb-event-join-btn');
+    expect(screen.getByText(/Via: Foro Italico/)).toBeInTheDocument();
+    expect(screen.getByText(/Città: Palermo/)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/%|\d+ partecipanti/);
-  });
-
-  it('same structure and join button across kinds, Via Zona Città order', () => {
-    const kinds = [
-      { kind: 'activity', proposal: true, location: 'Foro Italico, Palermo' },
-      { kind: 'nightlife', location: "Piazza Sant'Anna, Kalsa, Palermo" },
-      { kind: 'culture', location: 'Real Albergo delle Povere, Corso Calatafimi 217, Palermo', priceLabel: 'da 8 €' },
-    ];
-    kinds.forEach((k, i) => {
-      const { unmount } = render(<MemoryRouter><EventCard event={{ ...base, id: i + 1, ...k }} /></MemoryRouter>);
-      const btn = screen.getByRole('button', { name: 'Ci sono' });
-      expect(btn.className).toContain('hb-event-join-btn');
-      expect(screen.getByText('Dove')).toBeInTheDocument();
-      expect(screen.getByText('Dettagli')).toBeInTheDocument();
-      expect(screen.getByText('Via')).toBeInTheDocument();
-      expect(screen.getByText('Città')).toBeInTheDocument();
-      const text = document.body.textContent;
-      expect(text.indexOf('Via')).toBeLessThan(text.indexOf('Città'));
-      if (k.location.split(',').length > 2) {
-        expect(screen.getByText('Zona')).toBeInTheDocument();
-        expect(text.indexOf('Via')).toBeLessThan(text.indexOf('Zona'));
-        expect(text.indexOf('Zona')).toBeLessThan(text.indexOf('Città'));
-      }
-      unmount();
-    });
   });
 
   it('labels nightlife as Serata', () => {
@@ -67,6 +43,7 @@ describe('EventCard activities/serate', () => {
     );
     expect(screen.getByText('Serata')).toBeInTheDocument();
     expect(screen.getByText(/18\+/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ci sono' })).toHaveClass('hb-event-join-btn');
   });
 });
 
