@@ -6,4 +6,5 @@ import java.util.List;
 
 public interface UserReportRepository extends JpaRepository<UserReport, Long> {
     List<UserReport> findByReporterIdOrderByCreatedAtDesc(Long reporterId);
+    List<UserReport> findByStatusOrderByCreatedAtAsc(String status);
 }

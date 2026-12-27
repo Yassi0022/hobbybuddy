@@ -33,6 +33,8 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
     @Query("UPDATE Message m SET m.readAt = CURRENT_TIMESTAMP WHERE m.receiverId = :receiverId AND m.senderId = :senderId AND m.readAt IS NULL")
     int markConversationAsRead(@Param("receiverId") Long receiverId, @Param("senderId") Long senderId);
 
+    boolean existsBySenderIdAndReceiverId(Long senderId, Long receiverId);
+    java.util.List<Message> findByReadAtIsNullAndTimestampBefore(java.time.LocalDateTime before);
     void deleteBySenderId(Long senderId);
     void deleteByReceiverId(Long receiverId);
 }

@@ -101,6 +101,20 @@ public class User {
     @Column(name = "auth_version", nullable = false)
     private int authVersion = 0;
 
+    /** Batch3: shareable public profile, OFF until the user opts in. */
+    @Column(name = "public_profile_opt_in", nullable = false)
+    private boolean publicProfileOptIn = false;
+    @Column(name = "public_slug", unique = true, length = 80)
+    private String publicSlug;
+    /** Batch3 automations: email is opt-in only; in-app is the default channel. */
+    @Column(name = "email_notifications_opt_in", nullable = false)
+    private boolean emailNotificationsOptIn = false;
+    @Column(name = "weekly_digest_opt_in", nullable = false)
+    private boolean weeklyDigestOptIn = false;
+    /** Set by moderation (admin block). Suspended users cannot authenticate. */
+    @Column(nullable = false)
+    private boolean suspended = false;
+
     // ----- New: List of PhotoInfo (transient, not persisted directly) -----
     @jakarta.persistence.Transient
     private java.util.List<com.example.demo.model.PhotoInfo> photoList = new java.util.ArrayList<>();
@@ -320,6 +334,17 @@ public class User {
     public void setEventVisibilityConsent(boolean eventVisibilityConsent) {
         this.eventVisibilityConsent = eventVisibilityConsent;
     }
+
+    public boolean isPublicProfileOptIn() { return publicProfileOptIn; }
+    public void setPublicProfileOptIn(boolean v) { this.publicProfileOptIn = v; }
+    public String getPublicSlug() { return publicSlug; }
+    public void setPublicSlug(String v) { this.publicSlug = v; }
+    public boolean isEmailNotificationsOptIn() { return emailNotificationsOptIn; }
+    public void setEmailNotificationsOptIn(boolean v) { this.emailNotificationsOptIn = v; }
+    public boolean isWeeklyDigestOptIn() { return weeklyDigestOptIn; }
+    public void setWeeklyDigestOptIn(boolean v) { this.weeklyDigestOptIn = v; }
+    public boolean isSuspended() { return suspended; }
+    public void setSuspended(boolean v) { this.suspended = v; }
 
     public int getAuthVersion() {
         return authVersion;

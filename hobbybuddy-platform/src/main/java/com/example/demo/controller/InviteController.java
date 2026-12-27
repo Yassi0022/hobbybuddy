@@ -45,7 +45,7 @@ public class InviteController {
      * Returns a shareable link the inviter can send to friends.
      */
     @PostMapping
-    public ResponseEntity<?> generate(Authentication auth) {
+    public ResponseEntity<?> generate(@RequestBody(required = false) Map<String, Object> body, Authentication auth) {
         User inviter = userRepository.findByEmail(auth.getName())
                 .orElseThrow(() -> new IllegalStateException("Authenticated user not found"));
 
@@ -61,14 +61,27 @@ public class InviteController {
         invite.setInviter(inviter);
         invite.setExpiry(LocalDateTime.now().plusDays(7));
         invite.setUsed(false);
+        // Batch3: tracked landing — the friend lands on the quiz or on the
+        // event itself (value first), with src for funnel attribution; the
+        // token rides along and is redeemed at registration.
+        String landing = body != null && body.get("landing") != null
+                ? String.valueOf(body.get("landing")) : "quiz";
+        Long eventId = null;
+        if (body != null && body.get("eventId") instanceof Number n) eventId = n.longValue();
+        if (!landing.equals("event") || eventId == null) { landing = "quiz"; eventId = null; }
+        invite.setLanding(landing);
+        invite.setEventId(eventId);
         inviteTokenRepository.save(invite);
 
-        String inviteLink = frontendUrl + "/register?token=" + rawToken;
+        String inviteLink = "event".equals(landing)
+                ? frontendUrl + "/events/" + eventId + "?src=invite&token=" + rawToken
+                : frontendUrl + "/quiz?src=invite&token=" + rawToken;
 
         logger.info("[REFERRAL] User {} generated invite token {}", inviter.getId(), invite.getId());
 
         return ResponseEntity.ok(Map.of(
                 "inviteLink", inviteLink,
+                "landing", landing,
                 "token", rawToken,
                 "expiresAt", invite.getExpiry().toString()
         ));

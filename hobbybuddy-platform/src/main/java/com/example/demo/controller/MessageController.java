@@ -53,6 +53,9 @@ public class MessageController {
     @Autowired
     private BlockService blockService;
 
+    @Autowired
+    private com.example.demo.service.NotificationService notificationService;
+
     /**
      * Get conversation between two users.
      * Only the two participants can read their conversation.
@@ -145,6 +148,16 @@ public class MessageController {
 
         Message savedMessage = messageRepository.save(message);
         messagingTemplate.convertAndSend("/topic/chat/" + message.getReceiverId(), savedMessage);
+        // Batch3: in-app notification (dedup per sender per day, so a chat
+        // burst is one nudge) + email only if the receiver opted in.
+        String senderFirst = currentUser.getName() == null ? "Un buddy"
+                : currentUser.getName().trim().split("\\s+")[0];
+        notificationService.notify(receiver, "message",
+                senderFirst + " ti ha scritto su HobbyBuddy",
+                "Apri la conversazione e rispondi quando vuoi.",
+                "/messages",
+                "msg:" + currentUser.getId() + ":" + receiver.getId() + ":"
+                        + java.time.LocalDate.now(java.time.ZoneId.of("Europe/Rome")));
         return ResponseEntity.ok(savedMessage);
     }
 
@@ -153,6 +166,37 @@ public class MessageController {
      * The updated message is broadcast to the sender's topic so their UI
      * can flip the tick from ✓ (sent) to ✓✓ (read) in real time.
      */
+    /**
+     * Batch3: suggested first message from a shared hobby. It is only a
+     * suggestion returned to the sender — nothing is ever sent automatically;
+     * the user edits/approves and presses send themselves.
+     */
+    @GetMapping("/suggestion/{userId}")
+    public ResponseEntity<?> firstMessageSuggestion(@PathVariable Long userId, Authentication authentication) {
+        User me = getAuthenticatedUser(authentication);
+        if (me == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        User other = userRepository.findById(userId).orElse(null);
+        if (other == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "User not found"));
+        java.util.Set<String> mine = hobbySet(me);
+        String shared = hobbySet(other).stream().filter(mine::contains).findFirst().orElse(null);
+        String first = other.getName() == null ? "" : other.getName().trim().split("\\s+")[0];
+        String suggestion = shared != null
+                ? "Ciao " + first + "! Ho visto che abbiamo in comune " + shared
+                        + " — ti va di andare insieme a un evento a Palermo questa settimana?"
+                : "Ciao " + first + "! Ho visto il tuo profilo su HobbyBuddy — "
+                        + "ti va di andare insieme a un evento a Palermo questa settimana?";
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("suggestion", suggestion);
+        out.put("sharedHobby", shared);
+        return ResponseEntity.ok(out);
+    }
+
+    private java.util.Set<String> hobbySet(User u) {
+        if (u.getHobbies() == null || u.getHobbies().isBlank()) return java.util.Set.of();
+        return java.util.Arrays.stream(u.getHobbies().split(",")).map(String::trim)
+                .filter(s -> !s.isEmpty()).collect(java.util.stream.Collectors.toSet());
+    }
+
     @PostMapping("/{id}/read")
     public ResponseEntity<?> markAsRead(@PathVariable Long id, Authentication authentication) {
         User currentUser = getAuthenticatedUser(authentication);

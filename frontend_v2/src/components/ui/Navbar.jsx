@@ -27,16 +27,22 @@ export default function Navbar({ brandLink = '/dashboard', showLinks }) {
   // "something new" without advertising how quiet the app still is.
   const [hasUnreadMessages, setHasUnreadMessages] = useState(false);
   const [hasPendingRequests, setHasPendingRequests] = useState(false);
+  const [hasUnreadNotifications, setHasUnreadNotifications] = useState(false);
 
   useEffect(() => {
     if (!token) return undefined;
     let cancelled = false;
     const check = async () => {
       try {
-        const [convRes, reqRes] = await Promise.all([
+        const [convRes, reqRes, notifRes] = await Promise.all([
           authFetch(`${API_BASE_URL}/api/messages/conversations`),
           authFetch(`${API_BASE_URL}/api/match-requests`),
+          authFetch(`${API_BASE_URL}/api/notifications`),
         ]);
+        if (notifRes.ok) {
+          const data = await notifRes.json().catch(() => ({}));
+          setHasUnreadNotifications(Boolean(data.hasUnread));
+        }
         if (cancelled) return;
         if (convRes.ok) {
           const data = await convRes.json().catch(() => ({}));
@@ -60,6 +66,7 @@ export default function Navbar({ brandLink = '/dashboard', showLinks }) {
   const dotFor = (to) => {
     if (to === '/messages' && hasUnreadMessages) return 'Nuovi messaggi';
     if (to === '/matches' && hasPendingRequests) return 'Nuove richieste';
+    if (to === '/notifications' && hasUnreadNotifications) return 'Nuove notifiche';
     return null;
   };
   const userName = localStorage.getItem('userName') || 'Buddy';
@@ -71,6 +78,7 @@ export default function Navbar({ brandLink = '/dashboard', showLinks }) {
     { to: '/matches', label: 'Matches', icon: 'fa-heart' },
     { to: '/messages', label: 'Messages', icon: 'fa-comment-dots' },
     { to: '/events', label: 'Events', icon: 'fa-ticket' },
+    { to: '/notifications', label: 'Notifiche', icon: 'fa-bell' },
     { to: '/invite', label: 'Invite', icon: 'fa-envelope-open-text' },
     { to: '/profile', label: 'Profile', icon: 'fa-user' },
   ];

@@ -31,6 +31,9 @@ public class MatchRequestController {
     private final BlockService blockService;
     private final SimpMessagingTemplate messagingTemplate;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.example.demo.service.NotificationService notificationService;
+
     public MatchRequestController(MatchRequestRepository matchRequestRepository,
                                   MatchRequestFeedbackRepository feedbackRepository,
                                   UserRepository userRepository,
@@ -152,6 +155,15 @@ public class MatchRequestController {
 
         mr.setStatus(MatchRequest.Status.CONFIRMED);
         matchRequestRepository.save(mr);
+        // Batch3: durable in-app notification (+ opt-in email), best-effort.
+        if (notificationService != null) {
+            String candidateFirst = mr.getCandidate().getName() == null ? "Il tuo buddy"
+                    : mr.getCandidate().getName().trim().split("\\s+")[0];
+            notificationService.notify(mr.getRequester(), "match_confirmed",
+                    candidateFirst + " ha accettato il match!",
+                    "Scrivigli un primo messaggio: avete hobby in comune.",
+                    "/messages", "match:" + mr.getId() + ":" + mr.getRequester().getId());
+        }
 
         // Notify the requester via WebSocket that their match was confirmed
         try {

@@ -94,7 +94,7 @@ export default function InviteFriends() {
   const generateServerLink = async () => {
     setGenerating(true);
     try {
-      const res = await authFetch(`${API_BASE_URL}/api/invites`, { method: 'POST' });
+      const res = await authFetch(`${API_BASE_URL}/api/invites`, { method: 'POST', body: JSON.stringify({ landing: 'quiz' }) });
       if (!res.ok) throw new Error(`Invite endpoint returned ${res.status}`);
       const data = await res.json();
       if (!data?.inviteLink) throw new Error('Invite endpoint returned no link');

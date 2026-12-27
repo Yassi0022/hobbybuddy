@@ -14,6 +14,9 @@ import com.example.demo.model.User;
 public interface UserRepository extends JpaRepository<User, Long> {
 
     Optional<User> findByEmail(String email);
+    Optional<User> findByPublicSlug(String publicSlug);
+    java.util.List<User> findByWeeklyDigestOptInTrueAndEmailVerifiedTrue();
+    java.util.List<User> findByEmailVerifiedTrueAndSuspendedFalse();
 
     /**
      * Find users in the same city who have completed the quiz, excluding the given user.

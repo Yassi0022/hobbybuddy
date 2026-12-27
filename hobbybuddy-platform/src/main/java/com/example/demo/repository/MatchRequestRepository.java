@@ -50,4 +50,7 @@ public interface MatchRequestRepository extends JpaRepository<MatchRequest, Long
            "WHERE ((mr.requester = :a AND mr.candidate = :b) OR (mr.requester = :b AND mr.candidate = :a)) " +
            "AND mr.status IN (com.example.demo.model.MatchRequest.Status.CONFIRMED, com.example.demo.model.MatchRequest.Status.DONE)")
     boolean existsConfirmedMatchBetween(@Param("a") User a, @Param("b") User b);
+
+    @Query("SELECT mr FROM MatchRequest mr JOIN FETCH mr.requester JOIN FETCH mr.candidate WHERE mr.status = com.example.demo.model.MatchRequest.Status.CONFIRMED AND mr.updatedAt < :before")
+    List<MatchRequest> findConfirmedBefore(@Param("before") java.time.LocalDateTime before);
 }

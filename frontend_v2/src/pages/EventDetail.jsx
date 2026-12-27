@@ -25,6 +25,9 @@ export default function EventDetail() {
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [justJoined, setJustJoined] = useState(false);
   const [now] = useState(() => Date.now());
+  const [series, setSeries] = useState([]);
+  const [weather, setWeather] = useState(null);
+  const [feedback, setFeedback] = useState(null);
 
   const load = useCallback(async () => {
     try {
@@ -59,6 +62,63 @@ export default function EventDetail() {
   }, [event]);
 
   const shareUrl = `${window.location.origin}/events/${id}?src=whatsapp`;
+
+  // Batch3 series: next similar events, qualitative "stesse persone".
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`${API_BASE_URL}/api/events/${id}/series`)
+      .then(async (res) => { if (!cancelled && res.ok) setSeries((await res.json()).series || []); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [id]);
+
+  // Batch3 weather: Open-Meteo (free, no key) for Palermo, only when the
+  // event is within the forecast window. Failure = simply no weather line.
+  useEffect(() => {
+    if (!event?.date) return undefined;
+    const when = new Date(event.date);
+    const days = (when.getTime() - Date.now()) / 86400000;
+    if (days < 0 || days > 7) return undefined;
+    let cancelled = false;
+    const day = when.toISOString().slice(0, 10);
+    fetch(`https://api.open-meteo.com/v1/forecast?latitude=38.1157&longitude=13.3615&daily=temperature_2m_max,precipitation_probability_max&timezone=Europe%2FRome&start_date=${day}&end_date=${day}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data?.daily) return;
+        const temp = data.daily.temperature_2m_max?.[0];
+        const rain = data.daily.precipitation_probability_max?.[0];
+        if (temp != null) setWeather({ temp: Math.round(temp), rain });
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [event]);
+
+  // Batch3 tracked invite: after RSVP, the friend link carries a real
+  // invite token landing on this event (fallback: plain share link).
+  const inviteFriend = async () => {
+    if (token) {
+      try {
+        const res = await authFetch(`${API_BASE_URL}/api/invites`, {
+          method: 'POST', body: JSON.stringify({ landing: 'event', eventId: Number(id) }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.inviteLink) { shareEventWhatsApp(event, data.inviteLink); return; }
+        }
+      } catch { /* fall through to plain share */ }
+    }
+    shareEventWhatsApp(event, shareUrl);
+  };
+
+  const sendFeedback = async (rating) => {
+    try {
+      const res = await authFetch(`${API_BASE_URL}/api/events/${id}/feedback`, {
+        method: 'POST', body: JSON.stringify({ rating }),
+      });
+      if (res.ok) { setFeedback(rating); showToast('Grazie! Ci aiuta a proporti le persone giuste.', 'success'); }
+      else showToast('Feedback non salvato', 'error');
+    } catch { showToast('Feedback non salvato', 'error'); }
+  };
 
   const handleJoin = async () => {
     if (!token) {
@@ -167,7 +227,17 @@ export default function EventDetail() {
 
         <div style={{ display: 'grid', gap: 8, margin: '14px 0', fontSize: '0.98rem' }}>
           {dateLabel && <span><i className="fas fa-calendar-days" aria-hidden="true" /> {dateLabel}, ore {timeLabel}</span>}
-          {event.location && <span><i className="fas fa-location-dot" aria-hidden="true" /> {event.location}</span>}
+          {event.location && (
+            <span>
+              <i className="fas fa-location-dot" aria-hidden="true" /> {event.location}{' '}
+              <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(event.location)}`}
+                target="_blank" rel="noreferrer">Apri in Maps</a>
+            </span>
+          )}
+          {weather && (
+            <span><i className="fas fa-cloud-sun" aria-hidden="true" /> Meteo a Palermo quel giorno: circa {weather.temp}°C
+              {weather.rain != null && weather.rain >= 50 ? ', possibile pioggia: porta un ombrello' : ''}</span>
+          )}
           {event.meetingPoint && (
             <span><i className="fas fa-people-group" aria-hidden="true" /> <strong>Punto d’incontro:</strong> {event.meetingPoint}</span>
           )}
@@ -244,7 +314,7 @@ export default function EventDetail() {
             {(event.joined || justJoined) && (
               <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 16, padding: 16, textAlign: 'center' }}>
                 <p style={{ margin: '0 0 12px', fontWeight: 800 }}>Porta un amico: in compagnia è meglio</p>
-                <button type="button" className="btn-primary" onClick={() => shareEventWhatsApp(event, shareUrl)} style={{ padding: '12px 20px' }}>
+                <button type="button" className="btn-primary" onClick={inviteFriend} style={{ padding: '12px 20px' }}>
                   <i className="fab fa-whatsapp" aria-hidden="true" /> Invita su WhatsApp
                 </button>
               </div>
@@ -281,6 +351,39 @@ export default function EventDetail() {
               </div>
             )}
           </div>
+        )}
+
+        {isPast && event.joined && (
+          <section aria-label="Feedback evento" style={{ background: '#fff', border: '1px solid var(--hb-line)', borderRadius: 20, padding: 18, margin: '20px 0' }}>
+            <h2 style={{ margin: '0 0 10px', fontSize: '1.05rem' }}>Com’è andata?</h2>
+            {feedback ? <p style={{ margin: 0 }}>Grazie per il feedback 💛</p> : (
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                <button type="button" className="btn-secondary" style={{ padding: '10px 16px' }} onClick={() => sendFeedback('great')}>😍 Bellissima</button>
+                <button type="button" className="btn-secondary" style={{ padding: '10px 16px' }} onClick={() => sendFeedback('ok')}>🙂 Ok</button>
+                <button type="button" className="btn-secondary" style={{ padding: '10px 16px' }} onClick={() => sendFeedback('not_for_me')}>😐 Non per me</button>
+              </div>
+            )}
+          </section>
+        )}
+
+        {series.length > 0 && (
+          <section aria-label="Prossimi eventi simili" style={{ margin: '20px 0' }}>
+            <h2 style={{ fontSize: '1.05rem', margin: '0 0 10px' }}>Continua con le stesse persone</h2>
+            <div style={{ display: 'grid', gap: 10 }}>
+              {series.map((s) => (
+                <Link key={s.id} to={`/events/${s.id}`} style={{ background: '#fff', border: '1px solid var(--hb-line)', borderRadius: 16, padding: 16, textDecoration: 'none', color: 'inherit' }}>
+                  <strong>{s.title}</strong>
+                  <div style={{ color: 'var(--hb-muted)', fontSize: '0.9rem', marginTop: 4 }}>
+                    {new Date(s.date).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' })}
+                    {s.location ? ` · ${s.location}` : ''}
+                  </div>
+                  {(s.samePeople || []).length > 0 && (
+                    <div style={{ marginTop: 6, fontSize: '0.9rem' }}>Ci sono anche {s.samePeople.join(', ')}</div>
+                  )}
+                </Link>
+              ))}
+            </div>
+          </section>
         )}
 
         <p style={{ marginTop: 28, fontSize: '0.88rem', color: 'var(--hb-muted)', lineHeight: 1.6 }}>
