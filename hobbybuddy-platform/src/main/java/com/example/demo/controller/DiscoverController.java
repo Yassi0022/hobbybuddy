@@ -232,18 +232,19 @@ public class DiscoverController {
             logger.debug("[Discover] Could not count upcoming events: {}", e.getMessage());
         }
 
-        // Generate a contextual tip based on data
+        // Qualitative tip only — never a user/event counter while numbers
+        // are low (counts stay server-side for this decision).
         String localTip;
         if (activeUsers == 0 && upcomingEvents == 0) {
-            localTip = "Be the first to explore " + city + "! Create an event or invite friends.";
+            localTip = "Be among the first in " + city + " — create an event or invite a friend.";
         } else if (activeUsers > 0 && upcomingEvents == 0) {
-            localTip = activeUsers + " people active in " + city + " — create an event to bring them together!";
+            localTip = "People near " + city + " are looking for company — create an event to bring them together!";
         } else if (activeUsers == 0 && upcomingEvents > 0) {
-            localTip = upcomingEvents + " events coming up in " + city + " — join one to meet people!";
+            localTip = "Something is coming up in " + city + " — join an event to meet people!";
         } else {
-            localTip = activeUsers + " people and " + upcomingEvents + " events in " + city;
+            localTip = "People and events are gathering in " + city + " — say hi!";
         }
 
-        return new SuggestionsDTO(activeUsers, upcomingEvents, trendingHobby, localTip);
+        return new SuggestionsDTO(activeUsers > 0, upcomingEvents > 0, trendingHobby, localTip);
     }
 }

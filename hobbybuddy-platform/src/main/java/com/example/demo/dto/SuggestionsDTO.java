@@ -4,22 +4,23 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Smart local suggestions for the Discover page.
- * Provides contextual hints about the user's area to make discovery feel alive
- * even when the raw result count is low.
+ * Smart local suggestions for the Discover page. Qualitative only: no
+ * user/event counters while numbers are low (they read as "empty" and
+ * hurt more than they help). Booleans + a warm tip instead.
  */
 public class SuggestionsDTO {
 
-    private int activeUsersInCity;
-    private int upcomingEventsInCity;
+    private boolean hasPeopleInCity;
+    private boolean hasUpcomingEventsInCity;
     private String trendingHobby;
     private String localTip;
 
     public SuggestionsDTO() {}
 
-    public SuggestionsDTO(int activeUsersInCity, int upcomingEventsInCity, String trendingHobby, String localTip) {
-        this.activeUsersInCity = activeUsersInCity;
-        this.upcomingEventsInCity = upcomingEventsInCity;
+    public SuggestionsDTO(boolean hasPeopleInCity, boolean hasUpcomingEventsInCity,
+                          String trendingHobby, String localTip) {
+        this.hasPeopleInCity = hasPeopleInCity;
+        this.hasUpcomingEventsInCity = hasUpcomingEventsInCity;
         this.trendingHobby = trendingHobby;
         this.localTip = localTip;
     }
@@ -27,20 +28,20 @@ public class SuggestionsDTO {
     /** Serialize to a clean map, omitting null/empty fields */
     public Map<String, Object> toMap() {
         Map<String, Object> map = new LinkedHashMap<>();
-        if (activeUsersInCity > 0) map.put("activeUsersInCity", activeUsersInCity);
-        if (upcomingEventsInCity > 0) map.put("upcomingEventsInCity", upcomingEventsInCity);
+        map.put("hasPeopleInCity", hasPeopleInCity);
+        map.put("hasUpcomingEventsInCity", hasUpcomingEventsInCity);
         if (trendingHobby != null && !trendingHobby.isBlank()) map.put("trendingHobby", trendingHobby);
         if (localTip != null && !localTip.isBlank()) map.put("localTip", localTip);
         return map;
     }
 
-    // Getters/setters
+    public boolean isHasPeopleInCity() { return hasPeopleInCity; }
+    public void setHasPeopleInCity(boolean hasPeopleInCity) { this.hasPeopleInCity = hasPeopleInCity; }
 
-    public int getActiveUsersInCity() { return activeUsersInCity; }
-    public void setActiveUsersInCity(int activeUsersInCity) { this.activeUsersInCity = activeUsersInCity; }
-
-    public int getUpcomingEventsInCity() { return upcomingEventsInCity; }
-    public void setUpcomingEventsInCity(int upcomingEventsInCity) { this.upcomingEventsInCity = upcomingEventsInCity; }
+    public boolean isHasUpcomingEventsInCity() { return hasUpcomingEventsInCity; }
+    public void setHasUpcomingEventsInCity(boolean hasUpcomingEventsInCity) {
+        this.hasUpcomingEventsInCity = hasUpcomingEventsInCity;
+    }
 
     public String getTrendingHobby() { return trendingHobby; }
     public void setTrendingHobby(String trendingHobby) { this.trendingHobby = trendingHobby; }
