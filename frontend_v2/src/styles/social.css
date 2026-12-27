@@ -115,3 +115,26 @@ body{background:var(--hb-cream)}
 /* Contrast + button hierarchy fixes */
 .btn-secondary{color:var(--hb-ink)!important}
 .location-bar{margin-bottom:14px!important}
+
+/* ── Floating Warm Card menu (Round3 A, approved 2026-12-27) ──
+   Compact card anchored top-right under the top bar; the page behind
+   stays full-size and visible. No full-height drawer, no pills. */
+.hb-menu-profile,.hb-menu-brand{display:none}
+@media(max-width:768px){
+  .nav-menu.hb-floating-menu{top:calc(58px + env(safe-area-inset-top));right:12px;width:min(69vw,300px);min-width:252px;max-height:calc(100dvh - 150px);overflow-y:auto;background:#fffdfa;border:1px solid var(--hb-line);border-top:3px solid transparent;border-radius:20px;box-shadow:0 28px 56px -20px rgba(26,26,46,.38);padding:8px 10px 12px!important;gap:0!important;transform:translateY(-6px) scale(.985);transform-origin:top right}
+  .nav-menu.hb-floating-menu::before{content:'';position:absolute;top:-3px;left:18px;right:18px;height:3px;border-radius:3px;background:linear-gradient(90deg,var(--hb-warm),var(--hb-rose))}
+  .nav-menu.hb-floating-menu.active{transform:none}
+  .hb-menu-profile{display:flex;align-items:center;gap:12px;padding:12px 10px 14px;border-bottom:1px solid var(--hb-line);margin-bottom:6px}
+  .hb-menu-avatar{width:46px;height:46px;border-radius:50%;background:var(--hb-ink);color:#fff;display:flex;align-items:center;justify-content:center;font-size:1.15rem;font-weight:800;flex-shrink:0}
+  .hb-menu-greeting{display:flex;flex-direction:column;min-width:0}
+  .hb-menu-greeting strong{font-family:var(--font-heading);font-size:1.08rem;color:var(--hb-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hb-menu-greeting small{color:var(--hb-muted);font-size:.8rem;margin-top:1px}
+  .nav-menu.hb-floating-menu li{width:100%}
+  .nav-menu.hb-floating-menu a{min-height:48px;padding:12px 12px!important;border-radius:10px;font-weight:600;font-size:.98rem;gap:14px;border-bottom:1px solid #f7ece1}
+  .nav-menu.hb-floating-menu li:last-of-type a{border-bottom:none}
+  .nav-menu.hb-floating-menu a i{width:20px;text-align:center;color:var(--hb-warm);font-size:.95rem}
+  .nav-menu.hb-floating-menu a.active{background:#fdeee2;color:var(--hb-ink)!important;font-weight:800;box-shadow:inset 3px 0 0 var(--hb-warm)}
+  .nav-menu.hb-floating-menu a:focus-visible{outline:2px solid var(--hb-warm);outline-offset:-2px}
+  .hb-menu-brand{display:block;padding:12px 12px 2px;font-family:var(--font-heading);font-weight:700;color:var(--hb-warm);font-size:.95rem}
+  .hamburger{min-width:44px;min-height:44px;align-items:center;justify-content:center}
+}
