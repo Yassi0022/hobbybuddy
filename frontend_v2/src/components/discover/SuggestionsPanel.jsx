@@ -1,11 +1,11 @@
 /**
  * Smart suggestions panel for the Discover page.
- * Shows local stats and contextual tips to make discovery feel alive.
+ * Qualitative only: no user/event counters while numbers are low.
  */
 export default function SuggestionsPanel({ suggestions }) {
   if (!suggestions) return null;
 
-  const { activeUsersInCity, upcomingEventsInCity, localTip } = suggestions;
+  const { hasPeopleInCity, hasUpcomingEventsInCity, localTip } = suggestions;
 
   return (
     <div className="suggestions-panel">
@@ -14,18 +14,18 @@ export default function SuggestionsPanel({ suggestions }) {
         <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700 }}>Around you</h3>
       </div>
 
-      {(activeUsersInCity > 0 || upcomingEventsInCity > 0) && (
+      {(hasPeopleInCity || hasUpcomingEventsInCity) && (
         <div style={{ display: 'flex', gap: 16, marginBottom: 12, flexWrap: 'wrap' }}>
-          {activeUsersInCity > 0 && (
+          {hasPeopleInCity && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <i className="fas fa-user-group" style={{ color: 'var(--hb-warm)' }} aria-hidden="true"></i>
-              <span style={{ fontSize: '0.85rem', fontWeight: 600 }}>{activeUsersInCity} active {activeUsersInCity === 1 ? 'person' : 'people'}</span>
+              <span style={{ fontSize: '0.85rem', fontWeight: 600 }}>People nearby</span>
             </div>
           )}
-          {upcomingEventsInCity > 0 && (
+          {hasUpcomingEventsInCity && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <i className="fas fa-calendar-day" style={{ color: 'var(--hb-warm)' }} aria-hidden="true"></i>
-              <span style={{ fontSize: '0.85rem', fontWeight: 600 }}>{upcomingEventsInCity} upcoming {upcomingEventsInCity === 1 ? 'event' : 'events'}</span>
+              <span style={{ fontSize: '0.85rem', fontWeight: 600 }}>Events coming up</span>
             </div>
           )}
         </div>

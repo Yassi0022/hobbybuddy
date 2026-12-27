@@ -7,6 +7,7 @@ import { shareLink, shareToWhatsAppUrl, shareToTelegramUrl, shareToXUrl } from '
 import { ARCHETYPES } from '../utils/archetype';
 import Navbar from '../components/ui/Navbar';
 import EmptyState from '../components/ui/EmptyState';
+import SafetyActions from '../components/safety/SafetyActions';
 
 const archetypeEmoji = (name) =>
   ARCHETYPES.find(a => a.name === name)?.emoji || '🧩';
@@ -269,12 +270,25 @@ export default function ProfileView() {
                     <i className="fas fa-times" style={{ marginRight: 6 }}></i> Decline
                   </button>
                 </>
+              ) : profile.blockedByMe ? (
+                <span style={{ fontSize: '0.88rem', color: 'var(--color-text-muted)' }}>
+                  You blocked this person. Unblock them below to reconnect.
+                </span>
               ) : (
                 <button className="btn-primary" onClick={handleConnect} disabled={actionLoading} style={{ padding: '10px 18px', fontSize: '0.85rem' }}>
                   <i className="fas fa-user-plus" style={{ marginRight: 6 }}></i> Connect
                 </button>
               )}
             </div>
+
+            {!isSelf && (
+              <SafetyActions
+                userId={profile.id}
+                userName={profile.name}
+                blockedByMe={Boolean(profile.blockedByMe)}
+                onBlockedChange={() => load()}
+              />
+            )}
 
             {/* Share this profile — Web Share API + WhatsApp/Telegram/X + copy link */}
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 16, paddingTop: 16, borderTop: '1px solid var(--color-border)' }}>

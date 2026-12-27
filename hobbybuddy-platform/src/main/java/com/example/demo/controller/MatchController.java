@@ -3,6 +3,7 @@ package com.example.demo.controller;
 import com.example.demo.dto.MatchResponseDTO;
 import com.example.demo.model.User;
 import com.example.demo.repository.UserRepository;
+import com.example.demo.service.BlockService;
 import com.example.demo.service.MatchingService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -26,6 +27,9 @@ public class MatchController {
     @Autowired
     private UserRepository userRepository;
 
+    @Autowired
+    private BlockService blockService;
+
     @GetMapping("/matches")
     public ResponseEntity<?> getMatches(Principal principal) {
         if (principal == null) return ResponseEntity.status(401).body(Map.of("error", "Not authenticated"));
@@ -33,7 +37,10 @@ public class MatchController {
         User currentUser = userRepository.findByEmail(principal.getName()).orElse(null);
         if (currentUser == null) return ResponseEntity.status(401).body(Map.of("error", "User not found"));
 
-        List<User> allUsers = userRepository.findAll();
+        java.util.Set<Long> hidden = blockService.hiddenUserIds(currentUser.getId());
+        List<User> allUsers = userRepository.findAll().stream()
+                .filter(u -> !hidden.contains(u.getId()))
+                .collect(java.util.stream.Collectors.toList());
         List<MatchResponseDTO> matches = matchingService.calculateMatches(currentUser, allUsers);
 
         // If user has a priority match credit, consume it

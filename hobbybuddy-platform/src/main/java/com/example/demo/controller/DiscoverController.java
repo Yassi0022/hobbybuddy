@@ -8,6 +8,7 @@ import com.example.demo.repository.MatchRequestRepository;
 import com.example.demo.repository.UserRepository;
 import com.example.demo.service.ExternalEventsProvider;
 import com.example.demo.service.LocationService;
+import com.example.demo.service.BlockService;
 import com.example.demo.service.MatchingService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -57,6 +58,9 @@ public class DiscoverController {
 
     @Autowired
     private MatchRequestRepository matchRequestRepository;
+
+    @Autowired
+    private BlockService blockService;
 
     private static final int DEFAULT_LIMIT = 10;
     private static final int MAX_LIMIT = 20;
@@ -119,6 +123,8 @@ public class DiscoverController {
             // Build exclusion set: self + users with active (PENDING or CONFIRMED) match requests
             Set<Long> excludedIds = new HashSet<>();
             excludedIds.add(discoverUser.getId());
+            // Blocked people (either direction) never appear in Discover.
+            excludedIds.addAll(blockService.hiddenUserIds(discoverUser.getId()));
             try {
                 excludedIds.addAll(matchRequestRepository.findActiveMatchUserIds(discoverUser));
             } catch (Exception e) {
@@ -226,18 +232,19 @@ public class DiscoverController {
             logger.debug("[Discover] Could not count upcoming events: {}", e.getMessage());
         }
 
-        // Generate a contextual tip based on data
+        // Qualitative tip only — never a user/event counter while numbers
+        // are low (counts stay server-side for this decision).
         String localTip;
         if (activeUsers == 0 && upcomingEvents == 0) {
-            localTip = "Be the first to explore " + city + "! Create an event or invite friends.";
+            localTip = "Be among the first in " + city + " — create an event or invite a friend.";
         } else if (activeUsers > 0 && upcomingEvents == 0) {
-            localTip = activeUsers + " people active in " + city + " — create an event to bring them together!";
+            localTip = "People near " + city + " are looking for company — create an event to bring them together!";
         } else if (activeUsers == 0 && upcomingEvents > 0) {
-            localTip = upcomingEvents + " events coming up in " + city + " — join one to meet people!";
+            localTip = "Something is coming up in " + city + " — join an event to meet people!";
         } else {
-            localTip = activeUsers + " people and " + upcomingEvents + " events in " + city;
+            localTip = "People and events are gathering in " + city + " — say hi!";
         }
 
-        return new SuggestionsDTO(activeUsers, upcomingEvents, trendingHobby, localTip);
+        return new SuggestionsDTO(activeUsers > 0, upcomingEvents > 0, trendingHobby, localTip);
     }
 }

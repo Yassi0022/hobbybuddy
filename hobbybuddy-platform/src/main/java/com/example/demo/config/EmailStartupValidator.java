@@ -33,6 +33,15 @@ public class EmailStartupValidator implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
+        // Never block startup/readiness on an SMTP round-trip: on the free
+        // tier cold start already takes minutes, and a slow mail host must
+        // not add to it. The check is diagnostic only.
+        Thread thread = new Thread(this::verify, "email-startup-validator");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    private void verify() {
         String emailEnabled = System.getenv("EMAIL_ENABLED");
         if ("false".equalsIgnoreCase(emailEnabled)) {
             logger.info("[EmailStartupValidator] EMAIL_ENABLED=false — skipping SMTP startup check (email disabled safely)");

@@ -86,6 +86,8 @@ public class SecurityConfig {
                 ).permitAll()
                 // API public endpoints
                 .requestMatchers("/api/health").permitAll()
+                // Guest funnel measurement (privacy-safe, allowlisted names)
+                .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/funnel/events").permitAll()
                 .requestMatchers("/api/users/login", "/api/users/register", "/api/users").permitAll()
                 .requestMatchers("/api/users/forgot-password", "/api/users/reset-password").permitAll()
                 // Email verification: the link is clicked and resend is requested

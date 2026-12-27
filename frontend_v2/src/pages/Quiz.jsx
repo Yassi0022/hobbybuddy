@@ -6,27 +6,43 @@ import { API_BASE_URL, QUESTIONS, TRAIT_VIBE_LABELS, TRAIT_ICONS, TRAIT_VIBE_CLA
 import { getArchetype } from '../utils/archetype';
 import { showToast } from '../utils/toast';
 import { shareVibe, shareToWhatsApp, shareToTelegram, shareToTwitter } from '../utils/share';
+import { saveGuestQuiz, loadGuestQuiz, clearGuestQuiz } from '../utils/guestQuiz';
+import { trackFunnel } from '../utils/funnel';
 import styles from '../styles/quiz.module.css';
 
 export default function Quiz() {
   const { token, authFetch } = useAuth();
   const navigate = useNavigate();
+  // Resume a guest's saved progress from the device (lazy initial state,
+  // so a returning guest picks up where they left off with no flash).
+  const [savedGuest] = useState(() => (token ? null : loadGuestQuiz()));
+  const restoredAnswers = (() => {
+    const out = {};
+    if (savedGuest && !savedGuest.completed && savedGuest.answers) {
+      Object.entries(savedGuest.answers).forEach(([k, v]) => { out[Number(k)] = v; });
+    }
+    return out;
+  })();
+  const restoredCount = Object.keys(restoredAnswers).length;
   const [screen, setScreen] = useState('consent');
-  const [currentIdx, setCurrentIdx] = useState(0);
-  const [answers, setAnswers] = useState({});
+  const [currentIdx, setCurrentIdx] = useState(() => Math.min(restoredCount, TOTAL - 1));
+  const [answers, setAnswers] = useState(restoredAnswers);
   const [traits, setTraits] = useState(null);
   const [selectedHobbies, setSelectedHobbies] = useState(new Set());
-  const [progress, setProgress] = useState(0);
-  const [consentChecked, setConsentChecked] = useState(false);
+  const [progress, setProgress] = useState(() => Math.round((restoredCount / TOTAL) * 100));
+  const [consentChecked, setConsentChecked] = useState(restoredCount > 0);
   const [submitting, setSubmitting] = useState(false);
   // Trait shown on the unlock interstitial, captured at the moment the
   // block completes — the interstitial used to read the stale pre-advance
   // currentIdx, so it depended on state that had already moved on.
   const [unlockedTrait, setUnlockedTrait] = useState(0);
 
+  // Guest-first funnel: the quiz is fully completable with no account.
+  // Answers are kept on the device and registration (only at the end)
+  // attaches them. A returning guest resumes where they left off.
   useEffect(() => {
-    if (!token) { navigate('/login'); return; }
-  }, [token, navigate]);
+    trackFunnel('quiz_view');
+  }, []);
 
   const currentQ = QUESTIONS[currentIdx];
   const traitIdx = currentQ[0];
@@ -66,6 +82,7 @@ export default function Quiz() {
     // Always store the answer — previously the last answer was never saved
     // to state, so the quiz-submit POST scored it as a default 3.
     setAnswers(newAnswers);
+    if (!token) saveGuestQuiz({ answers: newAnswers, traits: null, hobbies: [] });
 
     if (nextIdx >= TOTAL) {
       calculateTraits(newAnswers);
@@ -81,7 +98,7 @@ export default function Quiz() {
     } else {
       setCurrentIdx(nextIdx);
     }
-  }, [currentIdx, answers]);
+  }, [currentIdx, answers, token]);
 
   const toggleHobby = (hobby) => {
     const isRemoving = selectedHobbies.has(hobby);
@@ -97,7 +114,20 @@ export default function Quiz() {
 
   const submitTraits = async () => {
     if (selectedHobbies.size < 3) { showToast('Select at least 3 hobbies', 'error'); return; }
-    if (window.plausible) window.plausible('Quiz Completed');
+    trackFunnel('quiz_complete');
+    if (!token) {
+      // Guest: value first, account only now. Keep everything on-device;
+      // registration attaches it (see Register + guestQuizRegistrationFields).
+      const t = traits || { openness: 50, conscientiousness: 50, extraversion: 50, agreeableness: 50, neuroticism: 50 };
+      saveGuestQuiz({
+        answers,
+        traits: t,
+        hobbies: Array.from(selectedHobbies),
+        archetypeName: getArchetype(t)?.name || null,
+      });
+      setScreen('reveal');
+      return;
+    }
     // Send exactly the trait values the reveal screen shows (already rounded
     // by calculateTraits), so the archetype the backend stores is the one
     // the user just saw. Previously the payload was recomputed from state
@@ -132,6 +162,7 @@ export default function Quiz() {
     } finally {
       setSubmitting(false);
     }
+    clearGuestQuiz();
     setScreen('reveal');
   };
 
@@ -178,7 +209,7 @@ export default function Quiz() {
             Answer 20 quick questions and we'll reveal your unique vibe archetype — then match you with people who get you.
           </p>
           <p style={{ fontSize: '0.92rem', color: 'var(--color-accent-warm)', fontWeight: 700, marginBottom: '28px' }}>
-            ⏱️ Just 2 minutes
+            ⏱️ About a minute — no account needed
           </p>
 
           <div className={styles.consentBox}>
@@ -192,7 +223,7 @@ export default function Quiz() {
                 // the Start button redundant. The user presses Start.
                 onChange={(e) => setConsentChecked(e.target.checked)}
               />
-              <span className={styles.consentText}>I consent to the processing of my answers for matching purposes. Your data is never sold. <Link to="/privacy" className={styles.consentLink}>Read our Privacy Policy</Link>.</span>
+              <span className={styles.consentText}>I consent to the processing of my answers for matching purposes. {token ? 'Your data is never sold.' : 'As a guest, your answers stay on this device until you choose to create an account.'} <Link to="/privacy" className={styles.consentLink}>Read our Privacy Policy</Link>.</span>
             </label>
           </div>
 
@@ -200,7 +231,7 @@ export default function Quiz() {
             className={`btn-primary btn-large ${consentChecked ? '' : styles.startQuizBtnDisabled}`}
             disabled={!consentChecked}
             onClick={() => {
-              if (window.plausible) window.plausible('Quiz Started');
+              trackFunnel('quiz_start');
               setScreen('quiz');
             }}
             style={{
@@ -431,12 +462,25 @@ export default function Quiz() {
             </div>
 
             <div className={styles.revealCtaWrap}>
-              <button className={`btn-primary btn-large ${styles.revealCtaBtn}`} onClick={() => navigate('/welcome-tour')}>
-                <i className="fas fa-rocket"></i> Continue setup — 3 quick steps
-              </button>
-              <button className={`btn-secondary ${styles.revealCtaBtn}`} onClick={() => navigate('/dashboard')}>
-                Skip to Dashboard
-              </button>
+              {!token ? (
+                <>
+                  <button className={`btn-primary btn-large ${styles.revealCtaBtn}`} onClick={() => navigate('/register?from=quiz')}>
+                    <i className="fas fa-rocket"></i> Save my vibe — create free account
+                  </button>
+                  <p style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', margin: 0 }}>
+                    Your answers are saved on this device and will be attached to your account. No need to redo the quiz.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <button className={`btn-primary btn-large ${styles.revealCtaBtn}`} onClick={() => navigate('/welcome-tour')}>
+                    <i className="fas fa-rocket"></i> Continue setup — 3 quick steps
+                  </button>
+                  <button className={`btn-secondary ${styles.revealCtaBtn}`} onClick={() => navigate('/dashboard')}>
+                    Skip to Dashboard
+                  </button>
+                </>
+              )}
               <button className={`btn-secondary ${styles.revealCtaBtn}`} onClick={() => shareVibe(archetype.name)}>
                 <i className="fas fa-share-alt"></i> Share your vibe
               </button>

@@ -123,8 +123,23 @@ export function AuthProvider({ children }) {
     const headers = { ...defaultHeaders, ...options.headers };
     if (token) headers['Authorization'] = `Bearer ${token}`;
 
+    const method = (options.method || 'GET').toUpperCase();
+    const attempt = () => fetch(url, { ...options, headers });
     try {
-      const res = await fetch(url, { ...options, headers });
+      let res;
+      try {
+        res = await attempt();
+      } catch (err) {
+        // Cold start (free-tier spin-up can take a while): one retry for
+        // idempotent reads instead of failing the page on first load.
+        if (method !== 'GET') throw err;
+        await new Promise((r) => setTimeout(r, 2500));
+        res = await attempt();
+      }
+      if (res.status === 503 && method === 'GET') {
+        await new Promise((r) => setTimeout(r, 2500));
+        res = await attempt();
+      }
       if (res.status === 401 && !url.includes('/login') && !url.includes('/register')) {
         // 401 = the session/token is no longer valid: log out and go to login.
         // NOTE: a 403 must NOT log the user out — it means "authenticated but

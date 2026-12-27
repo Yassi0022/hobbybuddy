@@ -33,6 +33,8 @@ import java.util.*;
  *   city   — filter by city (optional)
  *   hobby  — filter by hobby category (optional)
  *   source — "internal" | "external" | "all" (default: all)
+ *   when   — "upcoming" (default) | "past". The main list never mixes in
+ *            finished events; past events live in their own section.
  *   page   — page number (default: 0)
  *   size   — page size (default: 12, max: 50)
  */
@@ -63,6 +65,7 @@ public class EventsController {
             @RequestParam(required = false) String city,
             @RequestParam(required = false) String hobby,
             @RequestParam(defaultValue = "all") String source,
+            @RequestParam(defaultValue = "upcoming") String when,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "12") int size,
             Authentication authentication) {
@@ -93,25 +96,18 @@ public class EventsController {
         int effectivePage = Math.max(page, 0);
         Pageable pageable = PageRequest.of(effectivePage, effectiveSize);
 
+        boolean past = "past".equalsIgnoreCase(when);
+        java.time.LocalDateTime now = java.time.LocalDateTime.now();
         List<EventDTO> allEvents = new ArrayList<>();
 
         // Internal events
         if ("all".equals(source) || "internal".equals(source)) {
             try {
-                Page<Event> internalPage;
-                long totalInternal;
-                if (resolvedCity != null) {
-                    if (hobby != null && !hobby.isBlank()) {
-                        internalPage = eventRepository.findPageByFilters(resolvedCity, hobby, pageable);
-                        totalInternal = eventRepository.countByFilters(resolvedCity, hobby);
-                    } else {
-                        internalPage = eventRepository.findPageByFilters(resolvedCity, null, pageable);
-                        totalInternal = eventRepository.countByFilters(resolvedCity, null);
-                    }
-                } else {
-                    internalPage = eventRepository.findPageByFilters(null, null, pageable);
-                    totalInternal = eventRepository.countByFilters(null, null);
-                }
+                String hobbyFilter = hobby != null && !hobby.isBlank() ? hobby : null;
+                Page<Event> internalPage = eventRepository.findPageByFiltersAndWindow(
+                        resolvedCity, hobbyFilter, past, now, pageable);
+                long totalInternal = eventRepository.countByFiltersAndWindow(
+                        resolvedCity, hobbyFilter, past, now);
 
                 for (Event event : internalPage.getContent()) {
                     allEvents.add(EventDTO.fromInternal(event, currentUserId));
@@ -131,13 +127,16 @@ public class EventsController {
             }
         }
 
-        // External events (append — no pagination blend, just add to the list)
-        if (("all".equals(source) || "external".equals(source)) && externalEventsProvider.isConfigured()) {
+        // External events (append — no pagination blend, just add to the list).
+        // Upcoming only: external providers list future events, and a stale
+        // external row must never leak into either section.
+        if (!past && ("all".equals(source) || "external".equals(source)) && externalEventsProvider.isConfigured()) {
             try {
                 if (resolvedCity != null) {
                     List<Map<String, Object>> external = externalEventsProvider.searchEvents(resolvedCity, hobby, effectiveSize);
                     for (Map<String, Object> ext : external) {
-                        allEvents.add(EventDTO.fromExternal(ext));
+                        EventDTO dto = EventDTO.fromExternal(ext);
+                        if (isUpcoming(dto.getDate(), now)) allEvents.add(dto);
                     }
                 }
             } catch (Exception e) {
@@ -150,6 +149,7 @@ public class EventsController {
         filters.put("city", resolvedCity != null ? resolvedCity : "");
         filters.put("hobby", hobby != null ? hobby : "");
         filters.put("source", source);
+        filters.put("when", past ? "past" : "upcoming");
         response.setFilters(filters);
 
         // Fallback
@@ -165,6 +165,19 @@ public class EventsController {
                 resolvedCity, hobby, source, allEvents.size());
 
         return ResponseEntity.ok(response);
+    }
+
+    private static boolean isUpcoming(String isoDate, java.time.LocalDateTime now) {
+        if (isoDate == null || isoDate.isBlank()) return false;
+        try {
+            return !java.time.LocalDateTime.parse(isoDate).isBefore(now);
+        } catch (Exception e) {
+            try {
+                return !java.time.OffsetDateTime.parse(isoDate).toLocalDateTime().isBefore(now);
+            } catch (Exception ignored) {
+                return false;
+            }
+        }
     }
 
     // ── Create event ─────────────────────────────────────────────────
@@ -245,6 +258,10 @@ public class EventsController {
 
             if (event.getParticipants() == null) {
                 event.setParticipants(new ArrayList<>());
+            }
+
+            if (event.getDate() != null && event.getDate().isBefore(java.time.LocalDateTime.now())) {
+                return ResponseEntity.badRequest().body(Map.of("error", "This event has already happened"));
             }
 
             boolean alreadyJoined = event.getParticipants().stream()

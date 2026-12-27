@@ -162,6 +162,23 @@ export default function EventsPage() {
           )}
         </div>
 
+        {/* ── Upcoming / Past ── Main list is upcoming only; finished
+            events live in their own section, never mixed in. */}
+        <div role="tablist" aria-label="Event timing" style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+          {[['upcoming', 'Upcoming'], ['past', 'Past']].map(([value, label]) => (
+            <button
+              key={value}
+              role="tab"
+              aria-selected={(filters.when || 'upcoming') === value}
+              className={(filters.when || 'upcoming') === value ? 'btn-primary' : 'btn-secondary'}
+              style={{ padding: '8px 18px', fontSize: '0.88rem' }}
+              onClick={() => handleFilterChange('when', value)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
         {/* ── Filters ── */}
         <EventFilters filters={filters} onChange={handleFilterChange} onApply={handleApplyFilters} />
 
@@ -191,7 +208,7 @@ export default function EventsPage() {
               gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
               gap: 16,
             }}>
-              {[...events].sort((a,b)=>{const pa=a.date&&new Date(a.date)<new Date()?1:0;const pb=b.date&&new Date(b.date)<new Date()?1:0;return pa-pb;}).map((event) => (
+              {events.map((event) => (
                 <EventCard
                   key={event.id || `evt-${event.title}-${event.date || ''}`}
                   event={event}
@@ -220,9 +237,13 @@ export default function EventsPage() {
         ) : !fallback ? (
           <EmptyState
             image="https://d8j0ntlcm91z4.cloudfront.net/user_3F8g8wgqGblsT9ojkykW6TOorbT/hf_20260619_154708_5b9d1342-bd64-412d-8aa7-5032c79e6283.png"
-            title="No events found"
-            body="Try adjusting your filters, or be the first to create an event."
-            action={{ label: 'Create an event', onClick: () => setShowCreateModal(true) }}
+            title={(filters.when || 'upcoming') === 'past' ? 'No past events' : 'No upcoming events yet'}
+            body={(filters.when || 'upcoming') === 'past'
+              ? 'Events you host or join will show up here after they happen.'
+              : 'Be the first to host something here — create an event and invite your people.'}
+            action={(filters.when || 'upcoming') === 'past'
+              ? { label: 'See upcoming events', onClick: () => handleFilterChange('when', 'upcoming') }
+              : { label: 'Create an event', onClick: () => setShowCreateModal(true) }}
           />
         ) : null}
       </div>

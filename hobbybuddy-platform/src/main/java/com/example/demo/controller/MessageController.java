@@ -8,6 +8,7 @@ import com.example.demo.repository.MessageRepository;
 import com.example.demo.repository.UserRepository;
 import com.example.demo.repository.MatchRequestRepository;
 import com.example.demo.service.CloudinaryNotConfiguredException;
+import com.example.demo.service.BlockService;
 import com.example.demo.service.CloudinaryService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -48,6 +49,9 @@ public class MessageController {
 
     @Autowired
     private CloudinaryService cloudinaryService;
+
+    @Autowired
+    private BlockService blockService;
 
     /**
      * Get conversation between two users.
@@ -116,6 +120,11 @@ public class MessageController {
         // Verify receiver exists
         if (!userRepository.existsById(req.receiverId())) {
             return ResponseEntity.badRequest().body(Map.of("error", "Receiver not found"));
+        }
+
+        if (blockService.isBlockedBetween(currentUser.getId(), req.receiverId())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("error", "You cannot message this person"));
         }
 
         // Require a CONFIRMED match before allowing a message
@@ -220,7 +229,8 @@ public class MessageController {
         if (receiver == null) {
             return ResponseEntity.badRequest().body(Map.of("error", "Receiver not found"));
         }
-        if (!matchRequestRepository.existsConfirmedMatchBetween(currentUser, receiver)) {
+        if (blockService.isBlockedBetween(currentUser.getId(), receiverId)
+                || !matchRequestRepository.existsConfirmedMatchBetween(currentUser, receiver)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(Map.of("error", "You can only message people you're matched with"));
         }
@@ -307,8 +317,9 @@ public class MessageController {
 
         // Require a CONFIRMED match before persisting or broadcasting
         User receiver = userRepository.findById(incoming.getReceiverId()).orElse(null);
-        if (receiver == null || !matchRequestRepository.existsConfirmedMatchBetween(currentUser, receiver)) {
-            logger.warn("[Messages] Blocked WebSocket message from {} to {} — no confirmed match",
+        if (receiver == null || blockService.isBlockedBetween(currentUser.getId(), incoming.getReceiverId())
+                || !matchRequestRepository.existsConfirmedMatchBetween(currentUser, receiver)) {
+            logger.warn("[Messages] Blocked WebSocket message from {} to {} — no confirmed match or blocked",
                     currentUser.getId(), incoming.getReceiverId());
             return;
         }

@@ -47,5 +47,28 @@ public interface EventRepository extends JpaRepository<Event, Long> {
     @Query("SELECT COUNT(e) FROM Event e WHERE (:city IS NULL OR e.city = :city) AND (:hobby IS NULL OR e.hobbyCategory = :hobby)")
     long countByFilters(@Param("city") String city, @Param("hobby") String hobby);
 
+    /**
+     * Paginated events by city/hobby and time window. {@code past=false}
+     * (default listing) only returns events starting now or later, soonest
+     * first; {@code past=true} returns finished events, most recent first.
+     * A past event in the main list reads as "nothing happens here".
+     */
+    @Query("SELECT e FROM Event e WHERE (:city IS NULL OR e.city = :city) "
+            + "AND (:hobby IS NULL OR e.hobbyCategory = :hobby) "
+            + "AND ((:past = false AND e.date >= :now) OR (:past = true AND e.date < :now)) "
+            + "ORDER BY CASE WHEN :past = true THEN e.date END DESC, "
+            + "CASE WHEN :past = false THEN e.date END ASC")
+    Page<Event> findPageByFiltersAndWindow(@Param("city") String city, @Param("hobby") String hobby,
+                                           @Param("past") boolean past,
+                                           @Param("now") java.time.LocalDateTime now,
+                                           Pageable pageable);
+
+    @Query("SELECT COUNT(e) FROM Event e WHERE (:city IS NULL OR e.city = :city) "
+            + "AND (:hobby IS NULL OR e.hobbyCategory = :hobby) "
+            + "AND ((:past = false AND e.date >= :now) OR (:past = true AND e.date < :now))")
+    long countByFiltersAndWindow(@Param("city") String city, @Param("hobby") String hobby,
+                                 @Param("past") boolean past,
+                                 @Param("now") java.time.LocalDateTime now);
+
     void deleteByCreatedBy(com.example.demo.model.User user);
 }

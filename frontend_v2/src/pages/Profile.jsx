@@ -7,6 +7,7 @@ import PhotoUpload from '../components/ui/PhotoUpload';
 import Navbar from '../components/ui/Navbar';
 import { ProfileProgress } from '../ProfileProgress';
 import SocialShare from '../SocialShare';
+import AccountSafety from '../components/safety/AccountSafety';
 
 export default function Profile() {
   const { token, authFetch } = useAuth();
@@ -241,6 +242,7 @@ export default function Profile() {
             <div style={{ marginTop: 20 }}>
               <ProfileProgress percent={computeProfilePercent()} suggestions={missingProfileItems()} />
             </div>
+            <AccountSafety />
           </>
         ) : (
         <>
