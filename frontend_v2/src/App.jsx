@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from './context/AuthContext';
 import UpdateBanner from './components/ui/UpdateBanner';
+import InstallPrompt from './components/ui/InstallPrompt';
 import ErrorBoundary from './ErrorBoundary';
 import Landing from './pages/Landing';
 import { trackFunnel } from './utils/funnel';
@@ -33,6 +34,9 @@ const loadCookiePolicy = () => import('./pages/CookiePolicy');
 const loadNotFound = () => import('./pages/NotFound');
 const loadInviteFriends = () => import('./pages/InviteFriends');
 const loadWelcomeTour = () => import('./pages/WelcomeTour');
+const loadPublicProfile = () => import('./pages/PublicProfile');
+const loadNotifications = () => import('./pages/Notifications');
+const loadAdminReports = () => import('./pages/AdminReports');
 const Login = lazy(loadLogin);
 const Register = lazy(loadRegister);
 const Quiz = lazy(loadQuiz);
@@ -56,12 +60,15 @@ const CookiePolicy = lazy(loadCookiePolicy);
 const NotFound = lazy(loadNotFound);
 const InviteFriends = lazy(loadInviteFriends);
 const WelcomeTour = lazy(loadWelcomeTour);
+const PublicProfile = lazy(loadPublicProfile);
+const Notifications = lazy(loadNotifications);
+const AdminReports = lazy(loadAdminReports);
 const PAGE_LOADERS = [
   loadLogin, loadRegister, loadQuiz, loadDashboard, loadDiscoverPage,
   loadEventsPage, loadEventDetail, loadProfile, loadPrivacy, loadTerms, loadMessagesPage,
   loadProfileView, loadMatchesPage, loadVerifyEmail, loadForgotPassword,
   loadResetPassword, loadFAQ, loadHelp, loadContact, loadCookiePolicy,
-  loadNotFound, loadInviteFriends, loadWelcomeTour,
+  loadNotFound, loadInviteFriends, loadWelcomeTour, loadPublicProfile, loadNotifications, loadAdminReports,
 ];
 import './styles/variables.css';
 import './styles/components.css';
@@ -116,6 +123,12 @@ function App() {
   // at once (its own data spinner still applies — cold backend).
   useEffect(() => {
     if (window.location.pathname === '/') trackFunnel('landing_visit');
+    // Batch3 invite landing: a tracked invite token (?token= on /quiz or
+    // /events/:id) is kept for registration, wherever the friend lands.
+    try {
+      const inviteToken = new URLSearchParams(window.location.search).get('token');
+      if (inviteToken) sessionStorage.setItem('hb_invite_token', inviteToken);
+    } catch { /* private mode */ }
     const preload = () => {
       PAGE_LOADERS.forEach((load) => { load().catch(() => {}); });
     };
@@ -131,6 +144,7 @@ function App() {
     <AuthProvider>
       <BrowserRouter>
         <UpdateBanner />
+        <InstallPrompt />
         <Toaster
           position="top-center"
           toastOptions={{
@@ -178,6 +192,9 @@ function App() {
           <Route path="/cookie-policy" element={<CookiePolicy />} />
           <Route path="/invite" element={<InviteFriends />} />
           <Route path="/welcome-tour" element={<WelcomeTour />} />
+          <Route path="/p/:slug" element={<PublicProfile />} />
+          <Route path="/notifications" element={<Notifications />} />
+          <Route path="/admin/reports" element={<AdminReports />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
         </Suspense>

@@ -63,6 +63,7 @@ export default function MessagesPage() {
   // WS_CONNECT_TIMEOUT_MS is treated as failed and offers a retry.
   const [wsStatus, setWsStatus] = useState('idle');
   const [attaching, setAttaching] = useState(false);
+  const [suggestion, setSuggestion] = useState(null);
   const wsTimeoutRef = useRef(null);
 
   // Inbox state
@@ -356,6 +357,18 @@ export default function MessagesPage() {
       }
     };
   }, [token, navigate, loadConversations, loadConversation]);
+
+  // Batch3: suggested first message (shared hobby). Shown only in an
+  // empty thread; tapping fills the input — the user edits and sends.
+  // Nothing is ever sent automatically.
+  useEffect(() => {
+    if (!buddyId || messages.length > 0) return undefined;
+    let cancelled = false;
+    authFetch(`${API_BASE_URL}/api/messages/suggestion/${buddyId}`)
+      .then(async (res) => { if (!cancelled && res.ok) setSuggestion((await res.json()).suggestion || null); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [buddyId, messages.length, authFetch]);
 
   // ── Scroll when messages change ──
   useEffect(() => {
@@ -698,6 +711,13 @@ export default function MessagesPage() {
                     <div style={{ textAlign: 'center', padding: '32px 16px', color: 'var(--color-text-muted)', fontSize: '0.85rem' }}>
                       <div style={{ fontSize: '2rem', marginBottom: 8 }}>🌱</div>
                       <p style={{ margin: 0 }}>No messages yet. Say hello!</p>
+                      {suggestion && (
+                        <button type="button" onClick={() => setInput(suggestion)}
+                          style={{ marginTop: 14, maxWidth: 420, background: '#fff1e6', border: '1px solid #fed7aa', borderRadius: 16, padding: '12px 16px', cursor: 'pointer', textAlign: 'left', lineHeight: 1.5 }}>
+                          <strong>Primo messaggio suggerito</strong> (tocca per usarlo, poi invii tu):
+                          <div style={{ marginTop: 6 }}>{suggestion}</div>
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>

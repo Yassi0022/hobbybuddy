@@ -116,7 +116,11 @@ export default function Register() {
     trackFunnel('registration_start');
     try {
       const userData = { name, email, password, ...guestQuizRegistrationFields(guestQuiz) };
-      if (refId) userData.referredBy = parseInt(refId);
+      // Batch3: tracked invite token (from /quiz?token= or /events/:id?token=)
+      // is what actually credits the inviter; numeric ref stays as legacy.
+      const inviteToken = searchParams.get('token') || sessionStorage.getItem('hb_invite_token');
+      if (inviteToken) userData.inviteToken = inviteToken;
+      else if (refId && /^\d+$/.test(refId)) userData.referredBy = parseInt(refId);
       const data = await register(userData);
       trackFunnel('registration_complete');
       // The backend attached the guest quiz at registration (even when

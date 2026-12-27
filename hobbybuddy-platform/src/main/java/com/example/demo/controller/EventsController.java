@@ -64,6 +64,9 @@ public class EventsController {
     @Autowired
     private BlockService blockService;
 
+    @Autowired
+    private com.example.demo.repository.EventFeedbackRepository eventFeedbackRepository;
+
     // ── List events ──────────────────────────────────────────────────
 
     @GetMapping
@@ -421,5 +424,69 @@ public class EventsController {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(Map.of("error", "Failed to delete event"));
         }
+    }
+
+    /**
+     * Batch3 series: next similar events (same hobby + city) and, when the
+     * same consenting people are going, their first names — qualitative
+     * "con le stesse persone", never counters.
+     */
+    @GetMapping("/{id}/series")
+    public ResponseEntity<?> series(@PathVariable Long id) {
+        Event base = eventRepository.findById(id).orElse(null);
+        if (base == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Event not found"));
+        java.time.LocalDateTime now = java.time.LocalDateTime.now(java.time.ZoneId.of("Europe/Rome"));
+        java.util.Set<Long> basePeople = new java.util.HashSet<>();
+        base.getParticipants().forEach(p -> basePeople.add(p.getId()));
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Event e : eventRepository.findByDateBetweenOrderByDateAsc(now, now.plusDays(60))) {
+            if (e.getId().equals(base.getId())) continue;
+            if (!java.util.Objects.equals(e.getHobbyCategory(), base.getHobbyCategory())) continue;
+            if (base.getCity() != null && !base.getCity().equalsIgnoreCase(String.valueOf(e.getCity()))) continue;
+            List<String> samePeople = e.getParticipants().stream()
+                    .filter(p -> basePeople.contains(p.getId()) && p.isEventVisibilityConsent()
+                            && p.getName() != null)
+                    .map(p -> p.getName().trim().split("\\s+")[0]).distinct().limit(4).toList();
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("id", e.getId()); m.put("title", e.getTitle());
+            m.put("date", String.valueOf(e.getDate())); m.put("location", e.getLocation());
+            m.put("hobbyCategory", e.getHobbyCategory()); m.put("samePeople", samePeople);
+            out.add(m);
+            if (out.size() >= 3) break;
+        }
+        return ResponseEntity.ok(Map.of("series", out));
+    }
+
+    /** Batch3 one-tap post-event feedback (participants, after the event). */
+    @PostMapping("/{id}/feedback")
+    public ResponseEntity<?> feedback(@PathVariable Long id,
+                                       @RequestBody Map<String, Object> body,
+                                       Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Authentication required"));
+        }
+        Event event = eventRepository.findById(id).orElse(null);
+        if (event == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Event not found"));
+        User user = userRepository.findByEmail(authentication.getName()).orElse(null);
+        if (user == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        boolean attended = event.getParticipants().stream().anyMatch(p -> p.getId().equals(user.getId()))
+                || (event.getCreatedBy() != null && event.getCreatedBy().getId().equals(user.getId()));
+        if (!attended) return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(Map.of("error", "Solo chi ha partecipato può dare un feedback"));
+        if (event.getDate().isAfter(java.time.LocalDateTime.now(java.time.ZoneId.of("Europe/Rome")))) {
+            return ResponseEntity.badRequest().body(Map.of("error", "L'evento non è ancora avvenuto"));
+        }
+        String rating = body != null && body.get("rating") != null ? String.valueOf(body.get("rating")) : "";
+        if (!java.util.Set.of("great", "ok", "not_for_me").contains(rating)) {
+            return ResponseEntity.badRequest().body(Map.of("error", "rating non valido"));
+        }
+        var existing = eventFeedbackRepository.findByEventIdAndUserId(id, user.getId());
+        if (existing.isPresent()) {
+            existing.get().setRating(rating);
+            eventFeedbackRepository.save(existing.get());
+        } else {
+            eventFeedbackRepository.save(new com.example.demo.model.EventFeedback(id, user.getId(), rating));
+        }
+        return ResponseEntity.ok(Map.of("saved", true, "rating", rating));
     }
 }

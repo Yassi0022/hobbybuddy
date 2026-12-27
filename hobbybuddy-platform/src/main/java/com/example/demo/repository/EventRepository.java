@@ -73,4 +73,6 @@ public interface EventRepository extends JpaRepository<Event, Long> {
     void deleteByCreatedBy(com.example.demo.model.User user);
 
     java.util.Optional<Event> findByExternalId(String externalId);
+    List<Event> findByDateBetweenOrderByDateAsc(java.time.LocalDateTime from, java.time.LocalDateTime to);
+    List<Event> findByCityAndDateBetweenOrderByDateAsc(String city, java.time.LocalDateTime from, java.time.LocalDateTime to);
 }

@@ -104,6 +104,9 @@ public class SecurityConfig {
                 .requestMatchers("/api/messages/**").authenticated()
                 // Events: GET is public (browsing), POST/PUT/DELETE require auth
                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/events", "/api/events/**").permitAll()
+                // Batch3 shareable public profile: only when the owner opted in
+                // (controller 404s otherwise); payload is privacy-safe by design.
+                .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/public/profiles/**").permitAll()
                 .requestMatchers("/api/**").authenticated()
                 // SPA routes
                 .requestMatchers("/", "/login", "/register", "/quiz", "/dashboard", "/discover", "/events", "/profile", "/privacy", "/terms", "/messages", "/feed", "/settings", "/verify").permitAll()

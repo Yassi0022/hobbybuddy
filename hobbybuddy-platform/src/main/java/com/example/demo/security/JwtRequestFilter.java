@@ -102,6 +102,15 @@ public class JwtRequestFilter extends OncePerRequestFilter {
                 // Reject tokens issued before the last password change/reset.
                 int tokenAuthVersion = jwtUtil.extractAuthVersion(jwt);
                 User user = userRepository.findByEmail(username).orElse(null);
+                if (user != null && user.isSuspended()) {
+                    response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                    response.setContentType("application/json");
+                    response.setCharacterEncoding("UTF-8");
+                    response.getWriter().write(
+                            "{\"error\":\"ACCOUNT_SUSPENDED\",\"message\":\"This account has been suspended by moderation.\"}");
+                    response.getWriter().flush();
+                    return;
+                }
                 if (user != null && tokenAuthVersion < user.getAuthVersion()) {
                     logger.warn("[AUTH] Rejected stale JWT for user {} (token authVersion={}, current={})",
                             username, tokenAuthVersion, user.getAuthVersion());

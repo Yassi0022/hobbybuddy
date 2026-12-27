@@ -58,4 +58,14 @@ public class InviteToken {
 
     public boolean isUsed() { return used; }
     public void setUsed(boolean used) { this.used = used; }
+
+    /** Batch3: where the invite lands the friend: quiz | event | register. */
+    @Column(length = 24)
+    private String landing;
+    @Column(name = "event_id")
+    private Long eventId;
+    public String getLanding() { return landing; }
+    public void setLanding(String v) { this.landing = v; }
+    public Long getEventId() { return eventId; }
+    public void setEventId(Long v) { this.eventId = v; }
 }
