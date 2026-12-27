@@ -6,6 +6,7 @@ import useEvents from '../hooks/useEvents';
 import EventCard from '../components/events/EventCard';
 import EventFilters from '../components/events/EventFilters';
 import CreateEventModal from '../components/events/CreateEventModal';
+import VenueClaimForm from '../components/events/VenueClaimForm';
 import EmptyState from '../components/ui/EmptyState';
 import Navbar from '../components/ui/Navbar';
 import { showToast } from '../utils/toast';
@@ -145,14 +146,14 @@ export default function EventsPage() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 28, flexWrap: 'wrap', gap: 12 }}>
           <div>
 <p className="hb-eyebrow">Events</p>
-            <h1 className="hb-h1">Meet in real life</h1>
+            <h1 className="hb-h1">Attività da fare insieme</h1>
             <p style={{ margin: 0, fontSize: '0.92rem', color: 'var(--color-text-muted)' }}>
-              {city ? `Discover events in ${city}` : 'Discover local events near you'}
+              {city ? `Cose da fare insieme a ${city}, più un po' di cultura` : 'Cose da fare insieme vicino a te'}
             </p>
           </div>
           {token ? (
             <button className="btn-primary" onClick={() => setShowCreateModal(true)} style={{ minWidth: 160 }}>
-              <i className="fas fa-plus"></i> Create event
+              <i className="fas fa-plus"></i> Proponi attività
             </button>
           ) : (
             <Link to="/quiz" className="btn-primary" style={{ minWidth: 160, textAlign: 'center', textDecoration: 'none', padding: '12px 18px' }}>
@@ -277,6 +278,8 @@ export default function EventsPage() {
           />
         ) : null}
       </div>
+
+      <VenueClaimForm />
 
       {/* ── Create event modal ── */}
       {showCreateModal && (

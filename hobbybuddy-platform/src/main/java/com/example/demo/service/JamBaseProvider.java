@@ -141,7 +141,7 @@ public class JamBaseProvider implements ExternalEventsProvider {
         UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(BASE_URL)
                 .queryParam("geoCityName", city)
                 .queryParam("eventDateFrom", LocalDate.now().toString())
-                .queryParam("perPage", 40)
+                .queryParam("perPage", 8)
                 .queryParam("page", 1);
         if (ITALIAN_CITIES.contains(city)) {
             builder.queryParam("geoCountryIso2", "IT");
@@ -163,7 +163,28 @@ public class JamBaseProvider implements ExternalEventsProvider {
                 upserted++;
             }
         }
+        archiveExcessCulture(city);
         logger.info("[JamBase] Synced {} events for city={}", upserted, city);
+    }
+
+    /**
+     * Keep only the nearest few future JamBase concerts visible per city;
+     * archive the rest (kept for audit, excluded from every listing) so a
+     * concert sync can never flood the activity-first feed.
+     */
+    void archiveExcessCulture(String city) {
+        try {
+            java.util.List<Event> future = eventRepository
+                    .findByExternalIdStartingWithAndCityAndArchivedFalseAndDateGreaterThanEqualOrderByDateAsc(
+                            "jambase:", city, LocalDateTime.now());
+            if (future == null) return;
+            for (int i = 4; i < future.size(); i++) {
+                future.get(i).setArchived(true);
+                eventRepository.save(future.get(i));
+            }
+        } catch (Exception e) {
+            logger.warn("[JamBase] Culture cap failed for city={}: {}", city, e.getMessage());
+        }
     }
 
     /** Upserts one JamBase event; false when it is unusable/past/cancelled. */
@@ -184,6 +205,10 @@ public class JamBaseProvider implements ExternalEventsProvider {
         event.setTitle(name);
         event.setDate(start);
         event.setHobbyCategory("Musica live");
+        // Evening concerts are serate, daytime ones culture: both capped
+        // in the activity-first feed, never allowed to dominate.
+        event.setKind(start.getHour() >= 18 ? "nightlife" : "culture");
+        event.setArchived(false);
         event.setCity(fallbackCity);
         event.setSourceName("JamBase");
         event.setAttribution(ATTRIBUTION);

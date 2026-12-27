@@ -48,25 +48,32 @@ public interface EventRepository extends JpaRepository<Event, Long> {
     long countByFilters(@Param("city") String city, @Param("hobby") String hobby);
 
     /**
-     * Paginated events by city/hobby and time window. {@code past=false}
-     * (default listing) only returns events starting now or later, soonest
-     * first; {@code past=true} returns finished events, most recent first.
-     * A past event in the main list reads as "nothing happens here".
+     * Paginated events by city/hobby/kind and time window. Archived rows
+     * (excess culture seed) never list. Upcoming default feed is
+     * activities first, then culture, each by date: the 80/20 mix is a
+     * product rule, not a sort accident. Past stays most-recent first.
      */
-    @Query("SELECT e FROM Event e WHERE (:city IS NULL OR e.city = :city) "
+    @Query("SELECT e FROM Event e WHERE e.archived = false "
+            + "AND (:city IS NULL OR e.city = :city) "
             + "AND (:hobby IS NULL OR e.hobbyCategory = :hobby) "
+            + "AND (:kind IS NULL OR e.kind = :kind) "
             + "AND ((:past = false AND e.date >= :now) OR (:past = true AND e.date < :now)) "
             + "ORDER BY CASE WHEN :past = true THEN e.date END DESC, "
+            + "CASE WHEN :past = false AND e.kind = 'nightlife' THEN 1 WHEN :past = false AND e.kind = 'culture' THEN 2 ELSE 0 END ASC, "
             + "CASE WHEN :past = false THEN e.date END ASC")
     Page<Event> findPageByFiltersAndWindow(@Param("city") String city, @Param("hobby") String hobby,
+                                           @Param("kind") String kind,
                                            @Param("past") boolean past,
                                            @Param("now") java.time.LocalDateTime now,
                                            Pageable pageable);
 
-    @Query("SELECT COUNT(e) FROM Event e WHERE (:city IS NULL OR e.city = :city) "
+    @Query("SELECT COUNT(e) FROM Event e WHERE e.archived = false "
+            + "AND (:city IS NULL OR e.city = :city) "
             + "AND (:hobby IS NULL OR e.hobbyCategory = :hobby) "
+            + "AND (:kind IS NULL OR e.kind = :kind) "
             + "AND ((:past = false AND e.date >= :now) OR (:past = true AND e.date < :now))")
     long countByFiltersAndWindow(@Param("city") String city, @Param("hobby") String hobby,
+                                 @Param("kind") String kind,
                                  @Param("past") boolean past,
                                  @Param("now") java.time.LocalDateTime now);
 
@@ -75,4 +82,11 @@ public interface EventRepository extends JpaRepository<Event, Long> {
     java.util.Optional<Event> findByExternalId(String externalId);
     List<Event> findByDateBetweenOrderByDateAsc(java.time.LocalDateTime from, java.time.LocalDateTime to);
     List<Event> findByCityAndDateBetweenOrderByDateAsc(String city, java.time.LocalDateTime from, java.time.LocalDateTime to);
+
+    // Weekly "cerca compagni" proposals that need rolling to next week.
+    List<Event> findByExternalIdStartingWithAndArchivedFalseAndDateBefore(
+            String externalIdPrefix, java.time.LocalDateTime before);
+
+    List<Event> findByExternalIdStartingWithAndCityAndArchivedFalseAndDateGreaterThanEqualOrderByDateAsc(
+            String externalIdPrefix, String city, java.time.LocalDateTime from);
 }

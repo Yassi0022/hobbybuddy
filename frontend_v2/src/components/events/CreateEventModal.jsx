@@ -21,7 +21,25 @@ export default function CreateEventModal({ city, onClose, onCreated }) {
     hobbyCategory: 'Social',
     maxParticipants: 15,
     date: '',
+    kind: 'activity',
+    meetingPoint: '',
+    priceLabel: 'Gratis',
+    levelLabel: 'Tutti i livelli',
+    durationLabel: '',
+    bringLabel: '',
+    recurringLabel: '',
   });
+
+  // Fast proposal templates: one tap fills the form, user edits the rest.
+  const templates = [
+    { label: 'Corsa insieme', title: 'Corsa insieme', hobbyCategory: 'Fitness 💪', location: 'Foro Italico', durationLabel: '~1 ora', bringLabel: 'Scarpe da corsa, acqua' },
+    { label: 'Padel', title: 'Padel: cerco compagni', hobbyCategory: 'Social', location: 'Campi da padel da concordare', priceLabel: 'Campo diviso', durationLabel: '~1 ora e mezza', bringLabel: 'Racchetta se ce l\'hai' },
+    { label: 'Giochi da tavolo', title: 'Serata giochi da tavolo', hobbyCategory: 'Board Games 🎲', location: 'Locale da concordare', durationLabel: '~2 ore', bringLabel: 'Un gioco se ne hai uno' },
+    { label: 'Scambio lingue', title: 'Scambio lingue italiano/inglese', hobbyCategory: 'Social', location: 'Centro storico', durationLabel: '~1 ora e mezza', bringLabel: 'Voglia di parlare' },
+    { label: 'Fotografia street', title: 'Fotografia street insieme', hobbyCategory: 'Photography 📷', location: 'Centro storico', durationLabel: '~2 ore', bringLabel: 'Telefono o fotocamera' },
+    { label: 'Studio/coding', title: 'Sessione studio e coding insieme', hobbyCategory: 'Social', location: 'Biblioteca o caffè da concordare', durationLabel: '~2 ore', bringLabel: 'Portatile' },
+  ];
+  const applyTemplate = (t) => setForm(prev => ({ ...prev, kind: 'activity', ...t, label: undefined }));
   const [submitting, setSubmitting] = useState(false);
 
   // Layout only: keep the form fixed on touch devices. Without this the
@@ -122,11 +140,21 @@ export default function CreateEventModal({ city, onClose, onCreated }) {
         WebkitOverflowScrolling: 'touch',
       }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-          <h2 style={{ margin: 0, fontSize: '1.3rem', fontWeight: 800, color: 'var(--color-text-main)' }}>Create event</h2>
+          <h2 style={{ margin: 0, fontSize: '1.3rem', fontWeight: 800, color: 'var(--color-text-main)' }}>Proponi un'attività</h2>
           <button onClick={onClose} style={{
             background: 'transparent', border: 'none', fontSize: '1.2rem',
             color: 'var(--color-text-muted)', cursor: 'pointer', padding: 4,
           }} aria-label="Close">✕</button>
+        </div>
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 14 }} aria-label="Template rapidi">
+          {templates.map(t => (
+            <button key={t.label} type="button" className="btn-secondary"
+              style={{ padding: '6px 12px', fontSize: '0.82rem' }}
+              onClick={() => applyTemplate(t)}>
+              {t.label}
+            </button>
+          ))}
         </div>
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -233,6 +261,37 @@ export default function CreateEventModal({ city, onClose, onCreated }) {
                 onFocus={(e) => { e.target.style.borderColor = 'var(--color-accent-warm)'; e.target.style.boxShadow = '0 0 0 3px rgba(194, 65, 12, 0.08)'; }}
                 onBlur={(e) => { e.target.style.borderColor = '#e2e8f0'; e.target.style.boxShadow = 'none'; }}
               />
+            </div>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <div>
+              <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--color-text-muted)', marginBottom: 6, display: 'block', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Tipo</label>
+              <select value={form.kind} onChange={(e) => handleChange('kind', e.target.value)} style={selectStyle}>
+                <option value="activity">Attività insieme</option>
+                <option value="nightlife">Serata (live/DJ/aperitivo, 18+)</option>
+                <option value="culture">Cultura (mostra/concerto)</option>
+              </select>
+            </div>
+            <div>
+              <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--color-text-muted)', marginBottom: 6, display: 'block', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Costo</label>
+              <input type="text" value={form.priceLabel} onChange={(e) => handleChange('priceLabel', e.target.value)} placeholder="Gratis" style={inputStyle} />
+            </div>
+            <div>
+              <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--color-text-muted)', marginBottom: 6, display: 'block', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Livello</label>
+              <input type="text" value={form.levelLabel} onChange={(e) => handleChange('levelLabel', e.target.value)} placeholder="Tutti i livelli" style={inputStyle} />
+            </div>
+            <div>
+              <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--color-text-muted)', marginBottom: 6, display: 'block', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Durata</label>
+              <input type="text" value={form.durationLabel} onChange={(e) => handleChange('durationLabel', e.target.value)} placeholder="~1 ora" style={inputStyle} />
+            </div>
+            <div>
+              <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--color-text-muted)', marginBottom: 6, display: 'block', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Punto d'incontro</label>
+              <input type="text" value={form.meetingPoint} onChange={(e) => handleChange('meetingPoint', e.target.value)} placeholder="Ingresso principale" style={inputStyle} />
+            </div>
+            <div>
+              <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--color-text-muted)', marginBottom: 6, display: 'block', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Cosa portare</label>
+              <input type="text" value={form.bringLabel} onChange={(e) => handleChange('bringLabel', e.target.value)} placeholder="Acqua" style={inputStyle} />
             </div>
           </div>
 

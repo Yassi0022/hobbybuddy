@@ -219,7 +219,7 @@ export default function EventDetail() {
         <div className="event-card-badges" style={{ margin: '16px 0 8px' }}>
           {event.hobbyCategory && <span className="event-card-badge-hobby">{event.hobbyCategory}</span>}
           {event.origin && event.origin !== 'community' && (
-            <span className="event-card-badge-type external">Evento in città</span>
+            <span className="event-card-badge-type external">{event.proposal ? 'Cerca compagni' : event.kind === 'culture' ? 'Cultura' : event.kind === 'nightlife' ? 'Serata' : 'Attività insieme'}</span>
           )}
         </div>
 
@@ -241,11 +241,18 @@ export default function EventDetail() {
           {event.meetingPoint && (
             <span><i className="fas fa-people-group" aria-hidden="true" /> <strong>Punto d’incontro:</strong> {event.meetingPoint}</span>
           )}
+          {event.recurringLabel && <span><i className="fas fa-repeat" aria-hidden="true" /> {event.recurringLabel}</span>}
+          {event.levelLabel && <span><i className="fas fa-signal" aria-hidden="true" /> Livello: {event.levelLabel}</span>}
+          {event.durationLabel && <span><i className="fas fa-clock" aria-hidden="true" /> Durata: {event.durationLabel}</span>}
+          {event.bringLabel && <span><i className="fas fa-bag-shopping" aria-hidden="true" /> Porta: {event.bringLabel}</span>}
+          {event.proposal && <span>Proposta «cerca compagni»: nessun organizzatore, chi si unisce si coordina insieme.</span>}
           <span>
             <i className="fas fa-ticket" aria-hidden="true" />{' '}
-            {event.priceLabel
-              ? `Biglietti ${event.priceLabel} sul sito ufficiale`
-              : 'Prezzo e biglietti sul sito ufficiale'}
+            {event.kind === 'culture'
+              ? (event.priceLabel
+                ? `Biglietti ${event.priceLabel} sul sito ufficiale`
+                : 'Prezzo e biglietti sul sito ufficiale')
+              : (event.priceLabel || 'Gratis')}
             {event.externalUrl && (
               <> — <a href={event.externalUrl} target="_blank" rel="noreferrer">vai alla fonte ufficiale</a></>
             )}

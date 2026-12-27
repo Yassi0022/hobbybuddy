@@ -13,6 +13,8 @@ export default function EventCard({ event, onJoin, onLeave }) {
     full = false,
     joined = false, source = 'internal', externalUrl = null, createdBy = null,
     participants = [], meetingPoint = null, priceLabel = null, sourceName = null,
+    kind = 'activity', levelLabel = null, durationLabel = null,
+    bringLabel = null, recurringLabel = null, proposal = false,
   } = event;
 
   const parsedDate = date ? new Date(date) : null;
@@ -76,7 +78,9 @@ export default function EventCard({ event, onJoin, onLeave }) {
 
       <div className="hb-event-body">
         <div className="event-card-badges" style={{ marginBottom: 8 }}>
-          <span className={`event-card-badge-type ${source}`}>{source === 'external' ? 'Public' : 'Local'}</span>
+          <span className={`event-card-badge-type ${source}`}>
+            {proposal ? 'Cerca compagni' : kind === 'culture' ? 'Cultura' : kind === 'nightlife' ? 'Serata' : 'Attività insieme'}
+          </span>
           {hobbyCategory && <span className="event-card-badge-hobby">{hobbyCategory}</span>}
         </div>
 
@@ -90,13 +94,20 @@ export default function EventCard({ event, onJoin, onLeave }) {
           {city && <span>{city}</span>}
           {createdBy?.name && <span>Hosted by {createdBy.name}</span>}
           {meetingPoint && <span><i className="fas fa-people-group"></i> {meetingPoint}</span>}
+          {recurringLabel && <span><i className="fas fa-repeat"></i> {recurringLabel}</span>}
+          {levelLabel && <span><i className="fas fa-signal"></i> {levelLabel}</span>}
+          {durationLabel && <span><i className="fas fa-clock"></i> {durationLabel}</span>}
+          {bringLabel && <span><i className="fas fa-bag-shopping"></i> Porta: {bringLabel}</span>}
           {(priceLabel || externalUrl) && (
             <span>
               <i className="fas fa-ticket"></i>{' '}
-              {priceLabel ? `Biglietti ${priceLabel}` : 'Biglietti sul sito ufficiale'}
-              {sourceName ? ` · ${sourceName}` : ''}
+              {kind === 'culture' || kind === 'nightlife'
+                ? (priceLabel ? (kind === 'culture' ? `Biglietti ${priceLabel}` : priceLabel) : 'Dettagli sul sito ufficiale')
+                : (priceLabel || 'Gratis')}
+              {sourceName && kind === 'culture' ? ` · ${sourceName}` : ''}
             </span>
           )}
+          {proposal && <span>Nessun organizzatore: chi si unisce si coordina insieme</span>}
         </div>
 
         {source === 'internal' && (
@@ -134,7 +145,7 @@ export default function EventCard({ event, onJoin, onLeave }) {
             )
           ) : (
             <button className="btn-primary" onClick={handleAction} disabled={isFull} style={{ flex: 1 }}>
-              {isFull ? 'Event full' : 'Join event'}
+              {isFull ? 'Event full' : proposal ? 'Ci sono' : 'Join event'}
             </button>
           )}
         </div>
