@@ -33,6 +33,11 @@ public class EventDTO {
     private String externalUrl;         // null for internal events
     private boolean teaser;             // true when shown as a teaser in Discover
     private Map<String, Object> createdBy; // {id, name} for internal events
+    private String origin;              // "community" | "seed" | "jambase" | "external"
+    private String sourceName;          // official source, seed/external rows
+    private String meetingPoint;        // where the group meets, if known
+    private String priceLabel;          // verified price label, null if unverified
+    private String attribution;         // source attribution line, if required
 
     public EventDTO() {}
 
@@ -53,7 +58,11 @@ public class EventDTO {
         int participantCount = entity.getParticipants() != null ? entity.getParticipants().size() : 0;
         dto.setFull(participantCount >= dto.getMaxParticipants());
         if (entity.getParticipants() != null) {
-            entity.getParticipants().stream().limit(8).forEach(participant -> {
+            // Faces are real participants WITH consent only: joining shows a
+            // notice that the first name becomes visible on the event.
+            entity.getParticipants().stream()
+                    .filter(participant -> participant.isEventVisibilityConsent())
+                    .limit(8).forEach(participant -> {
                 Map<String, Object> face = new LinkedHashMap<>();
                 face.put("id", participant.getId());
                 String name = participant.getName() != null ? participant.getName().trim() : "";
@@ -64,12 +73,20 @@ public class EventDTO {
         dto.setJoined(currentUserId != null && entity.getParticipants() != null &&
                 entity.getParticipants().stream().anyMatch(p -> p.getId().equals(currentUserId)));
         dto.setSource("internal");
-        dto.setExternalUrl(null);
+        dto.setExternalUrl(entity.getExternalUrl());
+        dto.setOrigin(entity.getExternalId() == null ? "community"
+                : entity.getExternalId().startsWith("jambase:") ? "jambase" : "seed");
+        dto.setSourceName(entity.getSourceName());
+        dto.setMeetingPoint(entity.getMeetingPoint());
+        dto.setPriceLabel(entity.getPriceLabel());
+        dto.setAttribution(entity.getAttribution());
         dto.setTeaser(false);
         if (entity.getCreatedBy() != null) {
             Map<String, Object> cb = new LinkedHashMap<>();
             cb.put("id", entity.getCreatedBy().getId());
-            cb.put("name", entity.getCreatedBy().getName());
+            String hostName = entity.getCreatedBy().getName() != null
+                    ? entity.getCreatedBy().getName().trim() : "";
+            cb.put("name", hostName.isEmpty() ? "" : hostName.split("\\s+")[0]);
             dto.setCreatedBy(cb);
         }
         return dto;
@@ -91,7 +108,12 @@ public class EventDTO {
         dto.setFull(false);
         dto.setJoined(false);
         dto.setSource("external");
+        dto.setOrigin("external");
         dto.setExternalUrl((String) data.get("externalUrl"));
+        dto.setSourceName((String) data.get("sourceName"));
+        dto.setMeetingPoint((String) data.get("meetingPoint"));
+        dto.setPriceLabel((String) data.get("priceLabel"));
+        dto.setAttribution((String) data.get("attribution"));
         dto.setTeaser(false);
         dto.setCreatedBy(null);
         return dto;
@@ -150,4 +172,15 @@ public class EventDTO {
 
     public Map<String, Object> getCreatedBy() { return createdBy; }
     public void setCreatedBy(Map<String, Object> createdBy) { this.createdBy = createdBy; }
+
+    public String getOrigin() { return origin; }
+    public void setOrigin(String origin) { this.origin = origin; }
+    public String getSourceName() { return sourceName; }
+    public void setSourceName(String sourceName) { this.sourceName = sourceName; }
+    public String getMeetingPoint() { return meetingPoint; }
+    public void setMeetingPoint(String meetingPoint) { this.meetingPoint = meetingPoint; }
+    public String getPriceLabel() { return priceLabel; }
+    public void setPriceLabel(String priceLabel) { this.priceLabel = priceLabel; }
+    public String getAttribution() { return attribution; }
+    public void setAttribution(String attribution) { this.attribution = attribution; }
 }

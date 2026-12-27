@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { showToast } from '../../utils/toast';
 
 /**
@@ -11,12 +12,13 @@ export default function EventCard({ event, onJoin, onLeave }) {
     location = '', city = '', date = null,
     full = false,
     joined = false, source = 'internal', externalUrl = null, createdBy = null,
-    participants = [],
+    participants = [], meetingPoint = null, priceLabel = null, sourceName = null,
   } = event;
 
   const parsedDate = date ? new Date(date) : null;
   const validDate = parsedDate && !isNaN(parsedDate.getTime());
   const [now] = useState(() => Date.now());
+  const [confirmLeave, setConfirmLeave] = useState(false);
   const isPast = validDate && parsedDate.getTime() < now;
   const dateBadge = validDate
     ? parsedDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
@@ -50,7 +52,13 @@ export default function EventCard({ event, onJoin, onLeave }) {
       else showToast('Event link not available', 'error');
       return;
     }
-    if (joined) { if (onLeave) await onLeave(id); return; }
+    if (joined) {
+      // Leaving is a two-step confirm, never a single accidental tap.
+      if (!confirmLeave) { setConfirmLeave(true); return; }
+      setConfirmLeave(false);
+      if (onLeave) await onLeave(id);
+      return;
+    }
     if (isFull) { showToast('This event is full', 'error'); return; }
     if (onJoin) await onJoin(id);
   };
@@ -72,13 +80,23 @@ export default function EventCard({ event, onJoin, onLeave }) {
           {hobbyCategory && <span className="event-card-badge-hobby">{hobbyCategory}</span>}
         </div>
 
-        <h3 className="event-card-title">{title}</h3>
+        <h3 className="event-card-title">
+          {id ? <Link to={`/events/${id}`} style={{ color: 'inherit', textDecoration: 'none' }}>{title}</Link> : title}
+        </h3>
         {description && <p className="event-card-desc">{description}</p>}
 
         <div className="event-card-meta">
           {location && <span><i className="fas fa-location-dot"></i> {location}</span>}
           {city && <span>{city}</span>}
           {createdBy?.name && <span>Hosted by {createdBy.name}</span>}
+          {meetingPoint && <span><i className="fas fa-people-group"></i> {meetingPoint}</span>}
+          {(priceLabel || externalUrl) && (
+            <span>
+              <i className="fas fa-ticket"></i>{' '}
+              {priceLabel ? `Biglietti ${priceLabel}` : 'Biglietti sul sito ufficiale'}
+              {sourceName ? ` · ${sourceName}` : ''}
+            </span>
+          )}
         </div>
 
         {source === 'internal' && (
@@ -100,15 +118,31 @@ export default function EventCard({ event, onJoin, onLeave }) {
               Get tickets <i className="fas fa-arrow-up-right-from-square" style={{ fontSize: '0.7rem' }}></i>
             </button>
           ) : joined ? (
-            <button className="btn-secondary" onClick={handleAction} disabled={!onLeave} style={{ flex: 1 }}>
-              <i className="fas fa-check"></i> Joined — tap to leave
-            </button>
+            confirmLeave ? (
+              <>
+                <button className="btn-primary" onClick={handleAction} disabled={!onLeave} style={{ flex: 1 }}>
+                  Leave this event?
+                </button>
+                <button className="btn-secondary" onClick={() => setConfirmLeave(false)} style={{ flex: 1 }}>
+                  Stay
+                </button>
+              </>
+            ) : (
+              <button className="btn-secondary" onClick={handleAction} disabled={!onLeave} style={{ flex: 1 }}>
+                <i className="fas fa-check"></i> You're in — tap to leave
+              </button>
+            )
           ) : (
             <button className="btn-primary" onClick={handleAction} disabled={isFull} style={{ flex: 1 }}>
               {isFull ? 'Event full' : 'Join event'}
             </button>
           )}
         </div>
+        {source === 'internal' && !joined && !isPast && (
+          <p style={{ margin: '8px 0 0', fontSize: '0.75rem', color: 'var(--hb-muted)' }}>
+            Joining shows your first name among the attendees.
+          </p>
+        )}
       </div>
     </article>
   );

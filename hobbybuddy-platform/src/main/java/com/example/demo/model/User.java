@@ -85,6 +85,15 @@ public class User {
     private boolean emailVerified = false;
 
     /**
+     * Consent to show this user's first name among an event's attendees
+     * ("ci sono anche loro"). Set when the user joins/creates an event
+     * after the in-app notice; defaults false so pre-existing participants
+     * are never shown publicly without having agreed.
+     */
+    @Column(name = "event_visibility_consent", nullable = false)
+    private boolean eventVisibilityConsent = false;
+
+    /**
      * Incremented on every password change or reset.
      * Embedded in JWT claims; validated on each authenticated request
      * to invalidate tokens issued before the password was changed.
@@ -305,6 +314,11 @@ public class User {
 
     public void setEmailVerified(boolean emailVerified) {
         this.emailVerified = emailVerified;
+    }
+
+    public boolean isEventVisibilityConsent() { return eventVisibilityConsent; }
+    public void setEventVisibilityConsent(boolean eventVisibilityConsent) {
+        this.eventVisibilityConsent = eventVisibilityConsent;
     }
 
     public int getAuthVersion() {

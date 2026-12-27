@@ -52,7 +52,7 @@ const threadMessages = [
   { id: 2, senderId: 1, receiverId: 2, content: 'Hey Giulia!', timestamp: new Date().toISOString(), messageType: 'TEXT', readAt: new Date().toISOString() },
 ];
 
-const authFetch = vi.fn(async (url) => {
+const defaultAuthFetch = async (url) => {
   const u = String(url);
   if (u.includes('/api/messages/conversations')) {
     return { ok: true, json: async () => serverConversations };
@@ -64,7 +64,8 @@ const authFetch = vi.fn(async (url) => {
     return { ok: true, json: async () => threadMessages };
   }
   return { ok: false, status: 404, json: async () => ({}) };
-});
+};
+const authFetch = vi.fn(defaultAuthFetch);
 
 vi.mock('../context/useAuth', () => ({
   useAuth: () => ({ token: 'mock-token', authFetch }),
@@ -75,6 +76,7 @@ describe('MessagesPage — inbox', () => {
     localStorage.clear();
     localStorage.setItem('userId', '1');
     vi.clearAllMocks();
+    authFetch.mockImplementation(defaultAuthFetch);
   });
 
   it('lists server conversations with preview, unread badge and attachment preview', async () => {
@@ -97,7 +99,13 @@ describe('MessagesPage — inbox', () => {
   });
 
   it('shows an honest error state (not demo conversations) when the server fails', async () => {
-    authFetch.mockImplementationOnce(async () => ({ ok: false, status: 503, json: async () => ({}) }));
+    // Navbar badge check also calls conversations: fail that endpoint
+    // persistently for this test instead of a single mock call.
+    authFetch.mockImplementation(async (url) => (
+      String(url).includes('/api/messages/conversations')
+        ? { ok: false, status: 503, json: async () => ({}) }
+        : { ok: false, status: 404, json: async () => ({}) }
+    ));
     render(
       <MemoryRouter initialEntries={['/messages']}>
         <MessagesPage />
@@ -115,6 +123,7 @@ describe('MessagesPage — thread with read receipts', () => {
     localStorage.clear();
     localStorage.setItem('userId', '1');
     vi.clearAllMocks();
+    authFetch.mockImplementation(defaultAuthFetch);
   });
 
   it('shows read ticks on own messages and marks the thread as read on open', async () => {

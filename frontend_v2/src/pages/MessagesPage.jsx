@@ -479,7 +479,7 @@ export default function MessagesPage() {
 
   if (!token) {
     return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh' }}>
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100dvh' }}>
         <div className="spinner-border"></div>
       </div>
     );
@@ -499,7 +499,7 @@ export default function MessagesPage() {
 
       <div style={{
         maxWidth: 680, margin: '0 auto', padding: '72px 16px 24px',
-        display: 'flex', flexDirection: 'column', minHeight: 'calc(100vh - 72px)',
+        display: 'flex', flexDirection: 'column', minHeight: 'calc(100dvh - 72px)',
       }}>
 
         {/* ══════════ INBOX (no ?with) ══════════ */}
@@ -727,7 +727,7 @@ export default function MessagesPage() {
                     onChange={e => setInput(e.target.value)}
                     onKeyDown={e => { if (e.key === 'Enter') handleSend(); }}
                     placeholder="Type a message…"
-                    style={{ flex: 1, background: 'transparent', border: 'none', outline: 'none', color: 'var(--color-text-main)', fontSize: '0.9rem', padding: '4px 8px' }}
+                    style={{ flex: 1, background: 'transparent', border: 'none', outline: 'none', color: 'var(--color-text-main)', fontSize: '16px', padding: '4px 8px' }}
                   />
                   <button className="btn-primary" onClick={handleSend} disabled={!input.trim()} style={{ padding: '8px 18px', fontSize: '0.82rem' }}>
                     <i className="fas fa-paper-plane"></i> Send

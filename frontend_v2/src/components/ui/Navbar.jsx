@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/useAuth';
+import { API_BASE_URL } from '../../utils/constants';
 
 /**
  * Shared Navbar — desktop links + mobile bottom tab bar.
@@ -21,7 +22,46 @@ export default function Navbar({ brandLink = '/dashboard', showLinks }) {
   const burgerRef = useRef(null);
   const location = useLocation();
   const navigate = useNavigate();
-  const { logout } = useAuth();
+  const { logout, token, authFetch } = useAuth();
+  // Qualitative unread dots only — never a low counter. A dot says
+  // "something new" without advertising how quiet the app still is.
+  const [hasUnreadMessages, setHasUnreadMessages] = useState(false);
+  const [hasPendingRequests, setHasPendingRequests] = useState(false);
+
+  useEffect(() => {
+    if (!token) return undefined;
+    let cancelled = false;
+    const check = async () => {
+      try {
+        const [convRes, reqRes] = await Promise.all([
+          authFetch(`${API_BASE_URL}/api/messages/conversations`),
+          authFetch(`${API_BASE_URL}/api/match-requests`),
+        ]);
+        if (cancelled) return;
+        if (convRes.ok) {
+          const data = await convRes.json().catch(() => ({}));
+          const convs = data.conversations || data || [];
+          setHasUnreadMessages(Array.isArray(convs)
+            && convs.some((c) => Number(c.unreadCount || 0) > 0));
+        }
+        if (reqRes.ok) {
+          const data = await reqRes.json().catch(() => ({}));
+          const reqs = data.matchRequests || [];
+          setHasPendingRequests(reqs.some(
+            (r) => r.status === 'PENDING' && r.role === 'candidate'));
+        }
+      } catch { /* dots are best-effort */ }
+    };
+    check();
+    const timer = setInterval(check, 60000);
+    return () => { cancelled = true; clearInterval(timer); };
+  }, [token, authFetch, location.pathname]);
+
+  const dotFor = (to) => {
+    if (to === '/messages' && hasUnreadMessages) return 'Nuovi messaggi';
+    if (to === '/matches' && hasPendingRequests) return 'Nuove richieste';
+    return null;
+  };
   const userName = localStorage.getItem('userName') || 'Buddy';
   const initial = userName[0]?.toUpperCase() || '?';
 
@@ -77,6 +117,9 @@ export default function Navbar({ brandLink = '/dashboard', showLinks }) {
                 <Link to={link.to} className={isActive(link.to) ? 'active' : ''} aria-current={isActive(link.to) ? 'page' : undefined} onClick={close}>
                   {link.icon && <i className={`fas ${link.icon}`} aria-hidden="true"></i>}
                   {link.label}
+                  {dotFor(link.to) && (
+                    <span className="hb-nav-dot" role="img" aria-label={dotFor(link.to)} />
+                  )}
                 </Link>
               </li>
             ))}
@@ -99,8 +142,10 @@ export default function Navbar({ brandLink = '/dashboard', showLinks }) {
               onClick={() => { close(); navigate('/matches'); }}
               onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); close(); navigate('/matches'); } }}
             >
-              <div className="hb-header-bell" role="link" tabIndex={0} aria-label="Matches and requests">
+              <div className="hb-header-bell" role="link" tabIndex={0}
+                aria-label={hasPendingRequests ? 'Matches and requests — nuove richieste' : 'Matches and requests'}>
                 <i className="fas fa-heart" aria-hidden="true"></i>
+                {hasPendingRequests && <span className="hb-nav-dot hb-nav-dot-heart" aria-hidden="true" />}
               </div>
             </h1>
             <Link to="/profile" className="hb-header-avatar" aria-label="Your profile">
@@ -130,6 +175,9 @@ export default function Navbar({ brandLink = '/dashboard', showLinks }) {
           <Link key={tab.to} to={tab.to} className={`hb-tab${isActive(tab.to) ? ' active' : ''}`} aria-current={isActive(tab.to) ? 'page' : undefined}>
             <i className={`fas ${tab.icon}`} aria-hidden="true"></i>
             {tab.label}
+            {dotFor(tab.to) && (
+              <span className="hb-nav-dot hb-nav-dot-tab" role="img" aria-label={dotFor(tab.to)} />
+            )}
           </Link>
         ))}
         <Link to="/profile" className={`hb-tab${isActive('/profile') ? ' active' : ''}`} aria-current={isActive('/profile') ? 'page' : undefined}>

@@ -1,3 +1,5 @@
+import { trackFunnel } from './funnel';
+
 export function shareVibe(archetype) {
   if (window.plausible) window.plausible('Share Clicked', { props: { channel: 'native' } });
   const shareText = `I just found my vibe on HobbyBuddy — I'm a "${archetype}"! 🧠✨\n\nTake the free personality quiz and find your people:`;
@@ -54,6 +56,7 @@ export function copyInviteLink() {
  * the link to the clipboard. Returns 'shared' | 'copied' | 'dismissed'.
  */
 export async function shareLink({ title, text, url }) {
+  trackFunnel('share_click');
   if (window.plausible) window.plausible('Share Clicked', { props: { channel: 'native' } });
   if (typeof navigator !== 'undefined' && navigator.share) {
     try {
@@ -73,16 +76,36 @@ export async function shareLink({ title, text, url }) {
 }
 
 export function shareToWhatsAppUrl(text, url) {
+  trackFunnel('share_click');
   if (window.plausible) window.plausible('Share Clicked', { props: { channel: 'whatsapp' } });
   window.open(`https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`, '_blank', 'noopener');
 }
 
 export function shareToTelegramUrl(text, url) {
+  trackFunnel('share_click');
   if (window.plausible) window.plausible('Share Clicked', { props: { channel: 'telegram' } });
   window.open(`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`, '_blank', 'noopener');
 }
 
 export function shareToXUrl(text, url) {
+  trackFunnel('share_click');
   if (window.plausible) window.plausible('Share Clicked', { props: { channel: 'twitter' } });
   window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`, '_blank', 'noopener');
+}
+
+/** WhatsApp invite for a public event page (the main viral loop). */
+export function shareEventWhatsApp(event, url) {
+  const when = event?.date
+    ? new Date(event.date).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' })
+    : '';
+  const text = `Ciao! ${when ? when + ' ' : ''}vado a ${event?.title || 'questo evento'} a Palermo con un piccolo gruppo di HobbyBuddy (persone con i miei stessi hobby). Ti unisci? Qui vedi evento e chi ci va 👉`;
+  shareToWhatsAppUrl(text, url);
+}
+
+/** Generic WhatsApp invite to the Palermo landing. */
+export function shareLandingWhatsApp(url) {
+  shareToWhatsAppUrl(
+    'Ho scoperto HobbyBuddy: a Palermo ti mostra eventi veri e persone con i tuoi hobby con cui andarci. È appena aperta e gratis, dai un’occhiata 👉',
+    url,
+  );
 }

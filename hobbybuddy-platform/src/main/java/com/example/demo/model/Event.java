@@ -47,7 +47,7 @@ public class Event {
     private Integer maxParticipants;
 
     @ManyToOne(fetch = FetchType.EAGER)
-    @JoinColumn(name = "created_by_id", nullable = false)
+    @JoinColumn(name = "created_by_id", nullable = true)
     private User createdBy;
 
     @ManyToMany(fetch = FetchType.EAGER)
@@ -60,6 +60,28 @@ public class Event {
 
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
+
+    // Curated seed / external-provider rows: stable external identity for
+    // idempotent sync, official source link, meeting point, verified price
+    // label (null = not verified, UI points to the official site) and the
+    // attribution line the source requires. Null for community events.
+    @Column(name = "external_id", length = 128)
+    private String externalId;
+
+    @Column(name = "source_name")
+    private String sourceName;
+
+    @Column(name = "external_url", length = 1024)
+    private String externalUrl;
+
+    @Column(name = "meeting_point")
+    private String meetingPoint;
+
+    @Column(name = "price_label", length = 128)
+    private String priceLabel;
+
+    @Column
+    private String attribution;
 
     public Event() {}
 
@@ -160,6 +182,19 @@ public class Event {
     public void setParticipants(List<User> participants) {
         this.participants = participants;
     }
+
+    public String getExternalId() { return externalId; }
+    public void setExternalId(String externalId) { this.externalId = externalId; }
+    public String getSourceName() { return sourceName; }
+    public void setSourceName(String sourceName) { this.sourceName = sourceName; }
+    public String getExternalUrl() { return externalUrl; }
+    public void setExternalUrl(String externalUrl) { this.externalUrl = externalUrl; }
+    public String getMeetingPoint() { return meetingPoint; }
+    public void setMeetingPoint(String meetingPoint) { this.meetingPoint = meetingPoint; }
+    public String getPriceLabel() { return priceLabel; }
+    public void setPriceLabel(String priceLabel) { this.priceLabel = priceLabel; }
+    public String getAttribution() { return attribution; }
+    public void setAttribution(String attribution) { this.attribution = attribution; }
 
     public LocalDateTime getCreatedAt() {
         return createdAt;
