@@ -54,7 +54,7 @@ public class DiscoverController {
     private MatchingService matchingService;
 
     @Autowired
-    private ExternalEventsProvider externalEventsProvider;
+    private java.util.List<ExternalEventsProvider> externalEventsProviders;
 
     @Autowired
     private MatchRequestRepository matchRequestRepository;
@@ -189,11 +189,15 @@ public class DiscoverController {
             logger.warn("[Discover] Failed to fetch internal event teasers: {}", e.getMessage());
         }
 
-        // External events from provider (fill up to TEASER_COUNT)
-        if (teasers.size() < TEASER_COUNT && externalEventsProvider.isConfigured()) {
+        // External events from providers (fill up to TEASER_COUNT).
+        // JamBase syncs into the events table and returns no detached
+        // cards; Ticketmaster returns cards directly. Both inert
+        // without their server-side key.
+        for (ExternalEventsProvider provider : externalEventsProviders) {
+            if (teasers.size() >= TEASER_COUNT || !provider.isConfigured()) continue;
             try {
                 int externalNeeded = TEASER_COUNT - teasers.size();
-                List<Map<String, Object>> external = externalEventsProvider.searchEvents(city, null, externalNeeded);
+                List<Map<String, Object>> external = provider.searchEvents(city, null, externalNeeded);
                 for (Map<String, Object> ext : external) {
                     if (teasers.size() >= TEASER_COUNT) break;
                     teasers.add(EventDTO.fromExternal(ext).asTeaser());
