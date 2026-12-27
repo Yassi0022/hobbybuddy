@@ -40,6 +40,9 @@ class Batch3ViralAutomationsIT {
     @Autowired UserReportRepository reports;
     @Autowired ModerationAuditRepository audit;
     @Autowired AppNotificationRepository notifications;
+    @Autowired InviteTokenRepository inviteTokens;
+    @Autowired MatchRequestRepository matchRequests;
+    @Autowired MessageRepository messageRepo;
     @Autowired NotificationService notificationService;
     @Autowired PasswordEncoder encoder;
     @Autowired JwtUtil jwt;
@@ -48,6 +51,9 @@ class Batch3ViralAutomationsIT {
 
     @BeforeEach
     void setUp() {
+        inviteTokens.deleteAll();
+        matchRequests.deleteAll();
+        messageRepo.deleteAll();
         notifications.deleteAll();
         audit.deleteAll();
         reports.deleteAll();

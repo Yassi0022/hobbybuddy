@@ -4,6 +4,9 @@ import com.example.demo.model.Event;
 import com.example.demo.model.User;
 import com.example.demo.repository.EventRepository;
 import com.example.demo.repository.FunnelEventRepository;
+import com.example.demo.repository.InviteTokenRepository;
+import com.example.demo.repository.MatchRequestRepository;
+import com.example.demo.repository.MessageRepository;
 import com.example.demo.repository.UserRepository;
 import com.example.demo.security.JwtUtil;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,6 +40,9 @@ class Batch2EventsIT {
     @Autowired UserRepository userRepository;
     @Autowired EventRepository eventRepository;
     @Autowired FunnelEventRepository funnelRepository;
+    @Autowired InviteTokenRepository inviteTokenRepository;
+    @Autowired MatchRequestRepository matchRequestRepository;
+    @Autowired MessageRepository messageRepository;
     @Autowired PasswordEncoder passwordEncoder;
     @Autowired JwtUtil jwtUtil;
 
@@ -46,6 +52,10 @@ class Batch2EventsIT {
 
     @BeforeEach
     void setUp() {
+        // Shared H2 across IT suites: clear FK holders before deleting users.
+        inviteTokenRepository.deleteAll();
+        matchRequestRepository.deleteAll();
+        messageRepository.deleteAll();
         funnelRepository.deleteAll();
         eventRepository.deleteAll();
         userRepository.deleteAll();
