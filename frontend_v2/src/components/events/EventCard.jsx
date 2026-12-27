@@ -31,19 +31,13 @@ export default function EventCard({ event, onJoin, onLeave }) {
 
   const isFull = Boolean(full);
 
-  // One homogeneous location hierarchy on every card: Via -> Zona -> Città.
-  // Seed/API location is comma-separated ("Via X 1, Kalsa, Palermo" or
-  // "Foro Italico, Palermo"); zona is omitted only when genuinely unknown.
+  // Location always in the same order: Via -> Zona -> Città.
   const locParts = String(location || '').split(',').map((x) => x.trim()).filter(Boolean);
   const cityName = city || (locParts.length > 1 ? locParts[locParts.length - 1] : '');
   const locCore = locParts.filter((x, i) => !(i === locParts.length - 1 && x.toLowerCase() === String(cityName).toLowerCase()));
   const streetIdx = locCore.findIndex((x) => /^(via|corso|piazza|viale|largo|lungomare|strada)\b/i.test(x));
   const viaName = streetIdx >= 0 ? locCore[streetIdx] : (locCore[0] || '');
   const zonaName = locCore.filter((_, i) => i !== (streetIdx >= 0 ? streetIdx : 0)).join(', ');
-  const kindLabel = proposal ? 'Cerca compagni' : kind === 'culture' ? 'Cultura' : kind === 'nightlife' ? 'Serata' : 'Attività insieme';
-  const costLabel = priceLabel
-    ? (kind === 'culture' ? `Biglietti ${priceLabel}` : priceLabel)
-    : (externalUrl ? 'Dettagli sul sito ufficiale' : 'Gratis');
 
   // Real faces only, never placeholder people and never a participant
   // counter: low numbers read as "empty". Warm qualitative label instead.
@@ -91,39 +85,45 @@ export default function EventCard({ event, onJoin, onLeave }) {
       </div>
 
       <div className="hb-event-body">
-        <section className="hb-event-section hb-event-head">
-          <div className="event-card-badges">
-            <span className="hb-event-chip hb-event-chip-kind">{kindLabel}</span>
-            {hobbyCategory && <span className="hb-event-chip">{hobbyCategory}</span>}
+        <div className="event-card-badges" style={{ marginBottom: 8 }}>
+          <span className={`event-card-badge-type ${source}`}>
+            {proposal ? 'Cerca compagni' : kind === 'culture' ? 'Cultura' : kind === 'nightlife' ? 'Serata' : 'Attività insieme'}
+          </span>
+          {hobbyCategory && <span className="event-card-badge-hobby">{hobbyCategory}</span>}
+        </div>
+
+        <h3 className="event-card-title">
+          {id ? <Link to={`/events/${id}`} style={{ color: 'inherit', textDecoration: 'none' }}>{title}</Link> : title}
+        </h3>
+        {description && <p className="event-card-desc">{description}</p>}
+
+        <div className="event-card-meta">
+          {(viaName || zonaName || cityName || meetingPoint) && (
+            <div className="hb-event-meta-group" aria-label="Dove">
+              {viaName && <span><i className="fas fa-location-dot"></i> Via: {viaName}</span>}
+              {zonaName && <span><i className="fas fa-map"></i> Zona: {zonaName}</span>}
+              {cityName && <span><i className="fas fa-city"></i> Città: {cityName}</span>}
+              {meetingPoint && <span><i className="fas fa-people-group"></i> Ritrovo: {meetingPoint}</span>}
+            </div>
+          )}
+          <div className="hb-event-meta-group" aria-label="Dettagli">
+            {createdBy?.name && <span>Hosted by {createdBy.name}</span>}
+            {recurringLabel && <span><i className="fas fa-repeat"></i> {recurringLabel}</span>}
+            {levelLabel && <span><i className="fas fa-signal"></i> {levelLabel}</span>}
+            {durationLabel && <span><i className="fas fa-clock"></i> {durationLabel}</span>}
+            {bringLabel && <span><i className="fas fa-bag-shopping"></i> Porta: {bringLabel}</span>}
+            {(priceLabel || externalUrl) && (
+              <span>
+                <i className="fas fa-ticket"></i>{' '}
+                {kind === 'culture' || kind === 'nightlife'
+                  ? (priceLabel ? (kind === 'culture' ? `Biglietti ${priceLabel}` : priceLabel) : 'Dettagli sul sito ufficiale')
+                  : (priceLabel || 'Gratis')}
+                {sourceName && kind === 'culture' ? ` · ${sourceName}` : ''}
+              </span>
+            )}
+            {proposal && <span>Nessun organizzatore: chi si unisce si coordina insieme</span>}
           </div>
-          <h3 className="event-card-title">
-            {id ? <Link to={`/events/${id}`}>{title}</Link> : title}
-          </h3>
-          {description && <p className="event-card-desc">{description}</p>}
-        </section>
-
-        <section className="hb-event-section" aria-label="Dove">
-          <h4 className="hb-event-section-title">Dove</h4>
-          <dl className="hb-event-rows">
-            {viaName && <div><dt>Via</dt><dd>{viaName}</dd></div>}
-            {zonaName && <div><dt>Zona</dt><dd>{zonaName}</dd></div>}
-            {cityName && <div><dt>Città</dt><dd>{cityName}</dd></div>}
-            {meetingPoint && <div><dt>Ritrovo</dt><dd>{meetingPoint}</dd></div>}
-          </dl>
-        </section>
-
-        <section className="hb-event-section" aria-label="Dettagli">
-          <h4 className="hb-event-section-title">Dettagli</h4>
-          <dl className="hb-event-rows">
-            <div><dt>Quando</dt><dd>{recurringLabel || (dateBadge ? `${dateBadge}${timeLabel ? ` · ${timeLabel}` : ''}` : 'Da definire')}</dd></div>
-            <div><dt>Livello</dt><dd>{levelLabel || 'Tutti i livelli'}</dd></div>
-            <div><dt>Durata</dt><dd>{durationLabel || 'Da definire'}</dd></div>
-            <div><dt>Costo</dt><dd>{costLabel}{sourceName && kind === 'culture' ? ` · ${sourceName}` : ''}</dd></div>
-            {bringLabel && <div><dt>Porta</dt><dd>{bringLabel}</dd></div>}
-            {createdBy?.name && <div><dt>Host</dt><dd>{createdBy.name}</dd></div>}
-            {proposal && <div><dt>Nota</dt><dd>Nessun organizzatore: chi si unisce si coordina insieme</dd></div>}
-          </dl>
-        </section>
+        </div>
 
         {source === 'internal' && (
           <div className="hb-avatar-stack" aria-label={stackLabel}>
@@ -136,29 +136,33 @@ export default function EventCard({ event, onJoin, onLeave }) {
           </div>
         )}
 
-        <section className="hb-event-section hb-event-action">
+        <div className="event-card-actions" style={{ marginTop: 16 }}>
           {isPast ? (
-            <button className="hb-event-join-btn" disabled>Event ended</button>
+            <button className="btn-primary hb-event-join-btn" disabled>Event ended</button>
           ) : source === 'external' ? (
-            <button className="hb-event-join-btn" onClick={handleAction}>Ci sono · biglietti</button>
+            <button className="btn-primary hb-event-join-btn" onClick={handleAction}>Ci sono · biglietti</button>
           ) : joined ? (
             confirmLeave ? (
-              <div className="hb-event-action-row">
-                <button className="hb-event-join-btn" onClick={handleAction} disabled={!onLeave}>Leave this event?</button>
-                <button className="hb-event-ghost-btn" onClick={() => setConfirmLeave(false)}>Stay</button>
-              </div>
+              <>
+                <button className="btn-primary hb-event-join-btn" onClick={handleAction} disabled={!onLeave}>
+                  Leave this event?
+                </button>
+                <button className="btn-secondary hb-event-join-btn hb-event-stay-btn" onClick={() => setConfirmLeave(false)}>
+                  Stay
+                </button>
+              </>
             ) : (
-              <button className="hb-event-join-btn is-joined" onClick={handleAction} disabled={!onLeave}>Ci sei · tocca per uscire</button>
+              <button className="btn-primary hb-event-join-btn" onClick={handleAction} disabled={!onLeave}><i className="fas fa-check"></i> Ci sei — tocca per uscire</button>
             )
           ) : (
-            <button className="hb-event-join-btn" onClick={handleAction} disabled={isFull}>
-              {isFull ? 'Event full' : 'Ci sono'}
-            </button>
+            <button className="btn-primary hb-event-join-btn" onClick={handleAction} disabled={isFull}>{isFull ? 'Event full' : 'Ci sono'}</button>
           )}
-          {source === 'internal' && !joined && !isPast && (
-            <p className="hb-event-action-note">Joining shows your first name among the attendees.</p>
-          )}
-        </section>
+        </div>
+        {source === 'internal' && !joined && !isPast && (
+          <p style={{ margin: '8px 0 0', fontSize: '0.75rem', color: 'var(--hb-muted)' }}>
+            Joining shows your first name among the attendees.
+          </p>
+        )}
       </div>
     </article>
   );
