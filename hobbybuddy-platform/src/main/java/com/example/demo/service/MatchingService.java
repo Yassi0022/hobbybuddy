@@ -176,7 +176,7 @@ public class MatchingService {
      * Delegates to the Python FastAPI matching engine when available.
      * Falls back to the pure-Java canonical implementation if the engine is unreachable.
      *
-     * @return top 5 matches, sorted by compatibility percentage descending
+     * @return top 5 matches, best first (ranking score stays internal)
      */
     public List<MatchResponseDTO> calculateMatches(User currentUser, List<User> allUsers) {
         if (currentUser.getOpenness() == null) return new ArrayList<>();
@@ -208,12 +208,9 @@ public class MatchingService {
      * <p>
      * Contract (FastAPI → Spring Boot):
      * <pre>
-     *   { "best_match_id": int,
-     *     "compatibility_score": int,
-     *     "match_label": str,
-     *     "shared_strengths": [str],
-     *     "complementary_traits": [str],
-     *     "trait_breakdowns": [{trait, userScore, matchScore, matchQuality}] }
+     *   { "best_match_id": int, "compatibility_score": int (internal ranking
+     *     only, never forwarded to users), "match_label": str,
+     *     "shared_strengths": [str], "complementary_traits": [str] }
      * </pre>
      */
     List<MatchResponseDTO> callPythonEngine(User currentUser, List<User> validCandidates) {
@@ -242,7 +239,7 @@ public class MatchingService {
         Map<Long, User> userMap = validCandidates.stream()
                 .collect(Collectors.toMap(User::getId, Function.identity()));
 
-        List<MatchResponseDTO> matches = new ArrayList<>();
+        List<Map.Entry<MatchResponseDTO, Integer>> ranked = new ArrayList<>();
         for (PythonMatchResponseDTO py : body) {
             User matchUser = userMap.get(py.getBestMatchId());
             if (matchUser == null) continue;
@@ -250,22 +247,20 @@ public class MatchingService {
             MatchResponseDTO dto = new MatchResponseDTO(
                     matchUser.getName() != null ? matchUser.getName() : "Buddy",
                     matchUser.getArchetype() != null ? matchUser.getArchetype() : "Explorer",
-                    matchUser.getHobbies() != null ? matchUser.getHobbies() : "General",
-                    py.getCompatibilityScore()
+                    matchUser.getHobbies() != null ? matchUser.getHobbies() : "General"
             );
             dto.setId(matchUser.getId());
             // Label is derived from the score with the one canonical scale,
             // not trusted from the engine's string (same thresholds today,
             // but the scale must stay single-sourced here).
-            dto.setMatchLabel(scoreToLabel(py.getCompatibilityScore()));
+            dto.setMatchLabel(scoreToLabel(py.getInternalRank()));
             dto.setSharedStrengths(py.getSharedStrengths());
             dto.setComplementaryTraits(py.getComplementaryTraits());
-            dto.setTraitBreakdowns(py.getTraitBreakdowns());
-            matches.add(dto);
+            ranked.add(Map.entry(dto, py.getInternalRank()));
         }
 
-        matches.sort((a, b) -> Integer.compare(b.getCompatibilityPercentage(), a.getCompatibilityPercentage()));
-        return matches.subList(0, Math.min(5, matches.size()));
+        ranked.sort((a, b) -> Integer.compare(b.getValue(), a.getValue()));
+        return ranked.stream().limit(5).map(Map.Entry::getKey).collect(Collectors.toList());
     }
 
     // ── Java fallback: canonical scorer (Python formula ported) ─────────────
@@ -294,14 +289,12 @@ public class MatchingService {
             MatchResponseDTO dto = new MatchResponseDTO(
                     u.getName() != null ? u.getName() : "Buddy",
                     u.getArchetype() != null ? u.getArchetype() : "Explorer",
-                    u.getHobbies() != null ? u.getHobbies() : "General",
-                    pct
+                    u.getHobbies() != null ? u.getHobbies() : "General"
             );
             dto.setId(u.getId());
             dto.setMatchLabel(scoreToLabel(pct));
             dto.setSharedStrengths(computeSharedStrengths(currentTraits, candidateTraits));
             dto.setComplementaryTraits(computeComplementaryTraits(currentTraits, candidateTraits));
-            dto.setTraitBreakdowns(computeTraitBreakdowns(currentTraits, candidateTraits));
             matches.add(dto);
         }
         return matches;
@@ -342,19 +335,6 @@ public class MatchingService {
         return out;
     }
 
-    private List<Map<String, Object>> computeTraitBreakdowns(double[] a, double[] b) {
-        List<Map<String, Object>> out = new ArrayList<>();
-        for (int i = 0; i < TRAIT_NAMES.length; i++) {
-            Map<String, Object> e = new LinkedHashMap<>();
-            e.put("trait", TRAIT_VIBE_NAMES[i]);
-            e.put("userScore", (int) Math.round(a[i]));
-            e.put("matchScore", (int) Math.round(b[i]));
-            int diff = (int) Math.abs(a[i] - b[i]);
-            e.put("matchQuality", diff <= 10 ? "Very High" : diff <= 25 ? "High" : diff <= 45 ? "Moderate" : "Low");
-            out.add(e);
-        }
-        return out;
-    }
 
     // ── Discover: personality + city boost + hobby overlap ─────────────────────
 
@@ -386,7 +366,7 @@ public class MatchingService {
                 : locationService.normalizeCity(currentUser.getCity());
         List<String> currentUserHobbies = parseHobbies(currentUser.getHobbies());
 
-        List<Map<String, Object>> results = new ArrayList<>();
+        List<Map.Entry<Map<String, Object>, int[]>> ranked = new ArrayList<>();
 
         for (User candidate : candidates) {
             if (candidate.getId().equals(currentUser.getId())) continue;
@@ -400,10 +380,11 @@ public class MatchingService {
                 cityBoost = 10;
             }
 
-            long hobbyOverlap = currentUserHobbies.stream()
+            List<String> sharedHobbies = currentUserHobbies.stream()
                     .filter(h -> parseHobbies(candidate.getHobbies()).stream()
                             .anyMatch(ch -> ch.equalsIgnoreCase(h)))
-                    .count();
+                    .collect(Collectors.toList());
+            long hobbyOverlap = sharedHobbies.size();
             double hobbyBonus = Math.min(hobbyOverlap * 5, 15);
 
             int score = (int) Math.round(Math.max(0, Math.min(100, baseScore + cityBoost + hobbyBonus)));
@@ -419,23 +400,26 @@ public class MatchingService {
             entry.put("personalityTagline", candidate.getPersonalityTagline());
             entry.put("photosJson", n(candidate.getPhotosJson(), "[]"));
             entry.put("matchLabel", scoreToLabel(score));
-            entry.put("matchScore", score);
             entry.put("sharedStrengths", computeSharedStrengths(currentTraits, candidateTraits));
             entry.put("complementaryTraits", computeComplementaryTraits(currentTraits, candidateTraits));
-            entry.put("hobbyOverlapCount", (int) hobbyOverlap);
+            entry.put("sharedHobbies", sharedHobbies);
             entry.put("sameCity", cityBoost > 0);
             entry.put("distanceKm", null);
-            results.add(entry);
+            ranked.add(Map.entry(entry, new int[]{score, (int) hobbyOverlap}));
         }
 
-        results.sort((a, b) -> {
-            int cmp = Integer.compare((int) b.get("matchScore"), (int) a.get("matchScore"));
+        // Ranking score is internal only: it sorts here and is never put in
+        // the payload users receive.
+        ranked.sort((a, b) -> {
+            int cmp = Integer.compare(b.getValue()[0], a.getValue()[0]);
             if (cmp != 0) return cmp;
-            cmp = Integer.compare((int) b.get("hobbyOverlapCount"), (int) a.get("hobbyOverlapCount"));
-            return cmp != 0 ? cmp : String.valueOf(a.get("name")).compareTo(String.valueOf(b.get("name")));
+            cmp = Integer.compare(b.getValue()[1], a.getValue()[1]);
+            return cmp != 0 ? cmp
+                    : String.valueOf(a.getKey().get("name")).compareTo(String.valueOf(b.getKey().get("name")));
         });
 
-        return results.stream().limit(Math.min(limit, results.size())).collect(Collectors.toList());
+        return ranked.stream().limit(Math.min(limit, ranked.size()))
+                .map(Map.Entry::getKey).collect(Collectors.toList());
     }
 
     // ── Misc helpers ──────────────────────────────────────────────────────────

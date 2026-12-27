@@ -34,6 +34,7 @@ import com.example.demo.repository.InviteTokenRepository;
 import com.example.demo.repository.PasswordResetTokenRepository;
 import com.example.demo.repository.UserRepository;
 import com.example.demo.repository.MatchRequestRepository;
+import com.example.demo.service.BlockService;
 import com.example.demo.service.MatchingService;
 import com.example.demo.service.PasswordResetService;
 import com.example.demo.service.UserService;
@@ -89,6 +90,9 @@ public class UserController {
 
     @Autowired
     private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private BlockService blockService;
 
     /** Base URL for constructing verification links. */
     @Value("${app.frontend-url:http://localhost:3000}")
@@ -157,6 +161,40 @@ public class UserController {
         }
         user.setName(user.getName().trim());
         user.setEmail(user.getEmail().trim().toLowerCase(java.util.Locale.ROOT));
+        // Registration binds the User entity, so never trust client-set
+        // server fields (id, verified flag, auth version, referral credit).
+        user.setId(null);
+        user.setEmailVerified(false);
+        user.setAuthVersion(0);
+        user.setReferralCount(0);
+        user.setPriorityMatchAvailable(false);
+        user.setArchetype(null);
+        // Guest quiz funnel: a visitor can finish the quiz before creating
+        // an account; the answers travel with registration and are attached
+        // here. All five traits + GDPR consent are required, values are
+        // range-checked, and the archetype is computed server-side (never
+        // trusted from the client). Partial trait sets are dropped, not
+        // half-saved.
+        boolean hasAnyTrait = user.getOpenness() != null || user.getConscientiousness() != null
+                || user.getExtraversion() != null || user.getAgreeableness() != null
+                || user.getNeuroticism() != null;
+        if (hasAnyTrait) {
+            Double[] traits = {user.getOpenness(), user.getConscientiousness(), user.getExtraversion(),
+                    user.getAgreeableness(), user.getNeuroticism()};
+            boolean complete = Boolean.TRUE.equals(user.getGdprConsent());
+            for (Double trait : traits) {
+                if (trait == null || trait.isNaN() || trait < 0 || trait > 100) complete = false;
+            }
+            if (!complete) {
+                return ResponseEntity.badRequest()
+                        .body(Map.of("error", "Quiz answers are incomplete or consent is missing"));
+            }
+            if (user.getHobbies() != null && user.getHobbies().length() > 500) {
+                user.setHobbies(user.getHobbies().substring(0, 500));
+            }
+            user.setArchetype(archetypeService.calculateArchetype(
+                    traits[0], traits[1], traits[2], traits[3], traits[4]));
+        }
         try {
             // Resolve invite token before saving (token -> inviter mapping).
             // P1 item 5: invite tokens are stored as SHA-256 hashes, so the
@@ -219,6 +257,8 @@ public class UserController {
                 body.put("email", user.getEmail());
                 body.put("name", user.getName() != null ? user.getName() : "");
                 body.put("message", "Registration successful. Please check your email to verify your account.");
+                body.put("quizCompleted", user.isQuizCompleted());
+                body.put("archetype", user.getArchetype() != null ? user.getArchetype() : "");
                 return ResponseEntity.status(HttpStatus.CREATED).body(body);
             } else {
                 // ── Bypass flow: auto-verify user when verification is not required ──
@@ -238,6 +278,8 @@ public class UserController {
                 body.put("name", user.getName() != null ? user.getName() : "");
                 body.put("message", "Registration successful. Your account is ready!");
                 body.put("token", token);
+                body.put("quizCompleted", user.isQuizCompleted());
+                body.put("archetype", user.getArchetype() != null ? user.getArchetype() : "");
                 return ResponseEntity.status(HttpStatus.CREATED).body(body);
             }
         } catch (DataIntegrityViolationException e) {
@@ -727,6 +769,20 @@ public class UserController {
         if (target == null) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "User not found"));
         }
+        // If they blocked the viewer, the profile simply does not exist for
+        // them. If the viewer blocked them, return a minimal card with
+        // blockedByMe so the UI can offer unblock — no prompts/photos.
+        if (blockService.hasBlocked(target.getId(), currentUser.getId())) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "User not found"));
+        }
+        if (blockService.hasBlocked(currentUser.getId(), target.getId())) {
+            Map<String, Object> blocked = new LinkedHashMap<>();
+            blocked.put("id", target.getId());
+            blocked.put("name", target.getName() != null ? target.getName() : "");
+            blocked.put("blockedByMe", true);
+            blocked.put("connectionStatus", "blocked");
+            return ResponseEntity.ok(blocked);
+        }
 
         // Connection status relative to the viewer:
         //  none           -> no request, or a previously DECLINED request (re-openable)
@@ -772,6 +828,7 @@ public class UserController {
         resp.put("prompt1", target.getPrompt1() != null ? target.getPrompt1() : "");
         resp.put("prompt2", target.getPrompt2() != null ? target.getPrompt2() : "");
         resp.put("prompt3", target.getPrompt3() != null ? target.getPrompt3() : "");
+        resp.put("blockedByMe", false);
         resp.put("connectionStatus", connectionStatus);
         resp.put("matchRequestId", matchRequestId);
         resp.put("matchRole", matchRole);
@@ -790,9 +847,11 @@ public class UserController {
         if (currentUser.getOpenness() == null) {
             return ResponseEntity.ok(Map.of("matches", List.of()));
         }
+        java.util.Set<Long> hidden = blockService.hiddenUserIds(id);
         List<User> allUsers = userRepository.findAll();
         List<User> otherUsers = allUsers.stream()
                 .filter(u -> !u.getId().equals(id))
+                .filter(u -> !hidden.contains(u.getId()))
                 .collect(java.util.stream.Collectors.toList());
         List<MatchResponseDTO> matches = matchingService.calculateMatches(currentUser, otherUsers);
         Map<Long, User> userById = allUsers.stream()
@@ -804,10 +863,10 @@ public class UserController {
             m.put("name", match.getName());
             m.put("archetype", match.getArchetype());
             m.put("hobbies", match.getHobbies());
-            m.put("compatibilityPercentage", match.getCompatibilityPercentage());
+            // Qualitative only — never a matching number/percentage.
+            m.put("matchLabel", match.getMatchLabel());
             m.put("sharedStrengths", match.getSharedStrengths());
             m.put("complementaryTraits", match.getComplementaryTraits());
-            m.put("traitBreakdowns", match.getTraitBreakdowns());
             // Enrich by user id, never by name: duplicate display names
             // (e.g. several demo accounts) must not cross-wire profiles.
             java.util.Optional.ofNullable(userById.get(match.getId()))

@@ -48,6 +48,17 @@ public class User {
     @jakarta.persistence.Transient
     private String inviteToken;
 
+    /**
+     * Transient GDPR consent flag for a guest quiz attached at registration
+     * (not persisted). Trait values sent at registration are only accepted
+     * when this is true — same gate as quiz-submit.
+     */
+    @jakarta.persistence.Transient
+    private Boolean gdprConsent;
+
+    public Boolean getGdprConsent() { return gdprConsent; }
+    public void setGdprConsent(Boolean gdprConsent) { this.gdprConsent = gdprConsent; }
+
     @Column(columnDefinition = "TEXT")
     private String hobbies;
 

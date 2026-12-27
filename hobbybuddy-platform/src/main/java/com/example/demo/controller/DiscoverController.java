@@ -8,6 +8,7 @@ import com.example.demo.repository.MatchRequestRepository;
 import com.example.demo.repository.UserRepository;
 import com.example.demo.service.ExternalEventsProvider;
 import com.example.demo.service.LocationService;
+import com.example.demo.service.BlockService;
 import com.example.demo.service.MatchingService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -57,6 +58,9 @@ public class DiscoverController {
 
     @Autowired
     private MatchRequestRepository matchRequestRepository;
+
+    @Autowired
+    private BlockService blockService;
 
     private static final int DEFAULT_LIMIT = 10;
     private static final int MAX_LIMIT = 20;
@@ -119,6 +123,8 @@ public class DiscoverController {
             // Build exclusion set: self + users with active (PENDING or CONFIRMED) match requests
             Set<Long> excludedIds = new HashSet<>();
             excludedIds.add(discoverUser.getId());
+            // Blocked people (either direction) never appear in Discover.
+            excludedIds.addAll(blockService.hiddenUserIds(discoverUser.getId()));
             try {
                 excludedIds.addAll(matchRequestRepository.findActiveMatchUserIds(discoverUser));
             } catch (Exception e) {

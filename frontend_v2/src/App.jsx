@@ -5,6 +5,7 @@ import { AuthProvider } from './context/AuthContext';
 import UpdateBanner from './components/ui/UpdateBanner';
 import ErrorBoundary from './ErrorBoundary';
 import Landing from './pages/Landing';
+import { trackFunnel } from './utils/funnel';
 // Route-level code-splitting: Landing stays in the initial bundle, every
 // other page is lazy-loaded so the first chunk stays under the 500 kB warning.
 // The loaders are named (not inline) so the idle preloader below can reuse
@@ -111,6 +112,7 @@ function App() {
   // navigation. With the chunks cached, navigation mounts the new page
   // at once (its own data spinner still applies — cold backend).
   useEffect(() => {
+    if (window.location.pathname === '/') trackFunnel('landing_visit');
     const preload = () => {
       PAGE_LOADERS.forEach((load) => { load().catch(() => {}); });
     };

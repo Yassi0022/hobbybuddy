@@ -6,6 +6,7 @@ import com.example.demo.model.User;
 import com.example.demo.repository.MatchRequestFeedbackRepository;
 import com.example.demo.repository.MatchRequestRepository;
 import com.example.demo.repository.UserRepository;
+import com.example.demo.service.BlockService;
 import com.example.demo.service.MatchingService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -27,17 +28,20 @@ public class MatchRequestController {
     private final MatchRequestFeedbackRepository feedbackRepository;
     private final UserRepository userRepository;
     private final MatchingService matchingService;
+    private final BlockService blockService;
     private final SimpMessagingTemplate messagingTemplate;
 
     public MatchRequestController(MatchRequestRepository matchRequestRepository,
                                   MatchRequestFeedbackRepository feedbackRepository,
                                   UserRepository userRepository,
                                   MatchingService matchingService,
+                                  BlockService blockService,
                                   SimpMessagingTemplate messagingTemplate) {
         this.matchRequestRepository = matchRequestRepository;
         this.feedbackRepository = feedbackRepository;
         this.userRepository = userRepository;
         this.matchingService = matchingService;
+        this.blockService = blockService;
         this.messagingTemplate = messagingTemplate;
     }
 
@@ -53,8 +57,12 @@ public class MatchRequestController {
 
         List<MatchRequest> requests = matchRequestRepository.findAllInvolving(currentUser);
 
+        java.util.Set<Long> hidden = blockService.hiddenUserIds(currentUser.getId());
         List<Map<String, Object>> result = new ArrayList<>();
         for (MatchRequest mr : requests) {
+            Long otherId = mr.getRequester().getId().equals(currentUser.getId())
+                    ? mr.getCandidate().getId() : mr.getRequester().getId();
+            if (hidden.contains(otherId)) continue;
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("id", mr.getId());
             item.put("status", mr.getStatus().name());
@@ -90,6 +98,11 @@ public class MatchRequestController {
         User candidate = userRepository.findById(candidateId).orElse(null);
         if (candidate == null) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Candidate user not found"));
+        }
+
+        if (blockService.isBlockedBetween(requester.getId(), candidate.getId())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("error", "You cannot contact this person"));
         }
 
         if (matchRequestRepository.findPendingBetween(requester, candidate).isPresent()) {

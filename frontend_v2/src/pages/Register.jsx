@@ -4,6 +4,8 @@ import { useAuth } from '../context/useAuth';
 import { showToast } from '../utils/toast';
 import { API_BASE_URL } from '../utils/constants';
 import AuthLayout from '../components/auth/AuthLayout';
+import { loadGuestQuiz, hasCompletedGuestQuiz, guestQuizRegistrationFields, clearGuestQuiz } from '../utils/guestQuiz';
+import { trackFunnel } from '../utils/funnel';
 
 /**
  * Password strength rules:
@@ -49,6 +51,9 @@ export default function Register() {
   const refId = searchParams.get('ref') || sessionStorage.getItem('hobbybuddy_ref');
 
   const strength = useMemo(() => passwordStrength(password), [password]);
+  // Guest funnel: a completed quiz is waiting on this device to be attached.
+  const guestQuiz = useMemo(() => loadGuestQuiz(), []);
+  const hasGuestQuiz = hasCompletedGuestQuiz(guestQuiz);
 
   /** Live field-level validation as user types */
   const handleEmailChange = (value) => {
@@ -108,14 +113,18 @@ export default function Register() {
     }
 
     setLoading(true);
+    trackFunnel('registration_start');
     try {
-      const userData = { name, email, password };
+      const userData = { name, email, password, ...guestQuizRegistrationFields(guestQuiz) };
       if (refId) userData.referredBy = parseInt(refId);
       const data = await register(userData);
-      if (window.plausible) window.plausible('Signup Completed');
+      trackFunnel('registration_complete');
+      // The backend attached the guest quiz at registration (even when
+      // email verification is still pending), so the device copy can go.
+      if (hasGuestQuiz) clearGuestQuiz();
       // If the server returned a token, the user is auto-verified — go straight to quiz or dashboard
       if (data?.token) {
-        showToast('Account created! Welcome to HobbyBuddy.', 'success');
+        showToast(hasGuestQuiz ? 'Account created — your vibe is saved!' : 'Account created! Welcome to HobbyBuddy.', 'success');
         navigate(data.quizCompleted ? '/dashboard' : '/quiz');
         return;
       }
@@ -169,7 +178,7 @@ export default function Register() {
             <p className="auth-next-steps-title">What to do next:</p>
             <ol>
               <li>Open the verification email and click the link</li>
-              <li>Sign in, take your vibe quiz and start meeting locals</li>
+              <li>{hasGuestQuiz ? 'Sign in — your vibe quiz is already saved to your account' : 'Sign in, take your vibe quiz and start meeting locals'}</li>
             </ol>
           </div>
 
@@ -218,13 +227,15 @@ export default function Register() {
       <div className="auth-card">
         <div className="auth-icon"><i className="fas fa-user-astronaut"></i></div>
         <div className="auth-eyebrow"><span>Free to join</span></div>
-        <h1 className="auth-title">Find your <span className="auth-title-accent">people</span></h1>
-        <p className="auth-subtitle">Create your free profile, take the vibe quiz, and start meeting locals who get you.</p>
+        <h1 className="auth-title">{hasGuestQuiz ? <>Save your <span className="auth-title-accent">vibe</span></> : <>Find your <span className="auth-title-accent">people</span></>}</h1>
+        <p className="auth-subtitle">{hasGuestQuiz
+          ? `Your quiz is done${guestQuiz?.archetypeName ? ` — you're ${guestQuiz.archetypeName}` : ''}. Create your free account and we'll attach your answers, no redo needed.`
+          : 'Create your free profile, take the vibe quiz, and start meeting locals who get you.'}</p>
 
         {/* Progress steps */}
         <div className="auth-steps">
-          {['Create account', 'Take the quiz', 'Meet your people'].map((label, i) => (
-            <div key={i} className={`auth-step${i === 0 ? ' is-current' : ''}`}>
+          {(hasGuestQuiz ? ['Quiz done ✓', 'Create account', 'Meet your people'] : ['Create account', 'Take the quiz', 'Meet your people']).map((label, i) => (
+            <div key={i} className={`auth-step${i === (hasGuestQuiz ? 1 : 0) ? ' is-current' : ''}`}>
               <div className="auth-step-dot">{i + 1}</div>
               <span className="auth-step-label">{label}</span>
             </div>
@@ -291,9 +302,11 @@ export default function Register() {
             {loading ? <><i className="fas fa-spinner fa-spin"></i> Creating your account...</> : <>Create my free account <i className="fas fa-arrow-right"></i></>}
           </button>
 
-          <Link to="/quiz" className="auth-quiz-link">
-            <i className="fas fa-sparkles"></i> Take Quiz First (No Registration Needed)
-          </Link>
+          {!hasGuestQuiz && (
+            <Link to="/quiz" className="auth-quiz-link">
+              <i className="fas fa-sparkles"></i> Take the quiz first — no registration needed
+            </Link>
+          )}
         </form>
         <div className="auth-footer">Already have an account? <Link to="/login">Sign in</Link></div>
       </div>

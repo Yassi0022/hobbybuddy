@@ -115,11 +115,12 @@ class DiscoverControllerIT {
                 // Bob should be first (same city + similar traits + hobby overlap)
                 .andExpect(jsonPath("$.people[0].name").value("Bob"))
                 .andExpect(jsonPath("$.people[0].sameCity").value(true))
-                .andExpect(jsonPath("$.people[0].hobbyOverlapCount").value(2))
+                .andExpect(jsonPath("$.people[0].sharedHobbies.length()").value(2))
+                .andExpect(jsonPath("$.people[0].matchScore").doesNotExist())
                 // Carol should be second
                 .andExpect(jsonPath("$.people[1].name").value("Carol"))
                 .andExpect(jsonPath("$.people[1].sameCity").value(false))
-                .andExpect(jsonPath("$.people[1].hobbyOverlapCount").value(0));
+                .andExpect(jsonPath("$.people[1].sharedHobbies.length()").value(0));
     }
 
     // 2. Self is excluded from results
@@ -198,9 +199,9 @@ class DiscoverControllerIT {
                 .andExpect(jsonPath("$.people.length()").value(2))
                 // FullHobby should be first (3 shared hobbies)
                 .andExpect(jsonPath("$.people[0].name").value("FullHobby"))
-                .andExpect(jsonPath("$.people[0].hobbyOverlapCount").value(3))
+                .andExpect(jsonPath("$.people[0].sharedHobbies.length()").value(3))
                 .andExpect(jsonPath("$.people[1].name").value("NoHobby"))
-                .andExpect(jsonPath("$.people[1].hobbyOverlapCount").value(0));
+                .andExpect(jsonPath("$.people[1].sharedHobbies.length()").value(0));
     }
 
     // 7. Pagination: limit and offset control result count
@@ -329,7 +330,7 @@ class DiscoverControllerIT {
                 .andExpect(jsonPath("$.people[0].name").value("Bob"));
     }
 
-    // 11. Response includes score explanation fields
+    // 11. Response includes qualitative explanation fields, never a numeric score
     @Test
     void discoverResponseIncludesScoreExplanation() throws Exception {
         createVerifiedUser("b@test.com", "Bob", "Rome",
@@ -338,12 +339,13 @@ class DiscoverControllerIT {
         mockMvc.perform(get("/api/discover")
                         .header("Authorization", "Bearer " + userAToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.people[0].matchScore").isNumber())
+                .andExpect(jsonPath("$.people[0].matchScore").doesNotExist())
+                .andExpect(jsonPath("$.people[0].compatibilityPercentage").doesNotExist())
                 .andExpect(jsonPath("$.people[0].matchLabel").isString())
                 .andExpect(jsonPath("$.people[0].sharedStrengths").isArray())
                 .andExpect(jsonPath("$.people[0].complementaryTraits").isArray())
                 .andExpect(jsonPath("$.people[0].sameCity").isBoolean())
-                .andExpect(jsonPath("$.people[0].hobbyOverlapCount").isNumber())
+                .andExpect(jsonPath("$.people[0].sharedHobbies").isArray())
                 .andExpect(jsonPath("$.people[0].archetype").isString())
                 .andExpect(jsonPath("$.people[0].city").isString());
     }

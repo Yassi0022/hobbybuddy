@@ -102,6 +102,20 @@ public class GlobalExceptionHandler {
                 "message", "The uploaded file exceeds the maximum allowed size."));
     }
 
+    /**
+     * Missing static resource (e.g. GET / when no SPA shell is bundled in
+     * the backend image, or a bot probing a random path): a quiet 404,
+     * not a 500 with a full stack trace in the logs.
+     */
+    @ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException.class)
+    public ResponseEntity<Map<String, Object>> handleNoResource(
+            org.springframework.web.servlet.resource.NoResourceFoundException e) {
+        logger.debug("[Error] No static resource: {}", e.getResourcePath());
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of(
+                "error", "Not found",
+                "message", "The requested resource does not exist."));
+    }
+
     /** Catch-all: never leak the exception message, class or stack trace. */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> handleUnexpected(Exception e) {

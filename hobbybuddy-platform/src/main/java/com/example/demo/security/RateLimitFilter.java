@@ -277,6 +277,12 @@ public class RateLimitFilter extends OncePerRequestFilter {
         if (path.startsWith("/api/posts")) {
             return new RateLimitPolicy("post", "post", POST_MAX_REQUESTS, POST_WINDOW_MS);
         }
+        if ("/api/funnel/events".equals(path)) {
+            return new RateLimitPolicy("funnel", "funnel event", 120, 15 * 60 * 1000L);
+        }
+        if (path.startsWith("/api/safety/report")) {
+            return new RateLimitPolicy("report", "report", 20, 15 * 60 * 1000L);
+        }
         if ("/api/invites".equals(path)) {
             return new RateLimitPolicy("invite", "invite generation", INVITE_MAX_REQUESTS, INVITE_WINDOW_MS);
         }

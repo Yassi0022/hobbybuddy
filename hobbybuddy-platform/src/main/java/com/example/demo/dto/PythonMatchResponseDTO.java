@@ -1,22 +1,25 @@
 package com.example.demo.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.util.List;
-import java.util.Map;
 
 /**
  * DTO matching the FastAPI /calculate-match response contract exactly:
  *   best_match_id, compatibility_score, match_label,
- *   shared_strengths, complementary_traits, trait_breakdowns
+ *   shared_strengths, complementary_traits.
+ * Internal service-to-service only: the numeric rank is used to sort and
+ * is never forwarded in a user-facing payload.
  */
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class PythonMatchResponseDTO {
 
     @JsonProperty("best_match_id")
     private Long bestMatchId;
 
     @JsonProperty("compatibility_score")
-    private int compatibilityScore;
+    private int internalRank;
 
     @JsonProperty("match_label")
     private String matchLabel;
@@ -27,17 +30,14 @@ public class PythonMatchResponseDTO {
     @JsonProperty("complementary_traits")
     private List<String> complementaryTraits;
 
-    @JsonProperty("trait_breakdowns")
-    private List<Map<String, Object>> traitBreakdowns;
-
     public PythonMatchResponseDTO() {
     }
 
     public Long getBestMatchId() { return bestMatchId; }
     public void setBestMatchId(Long bestMatchId) { this.bestMatchId = bestMatchId; }
 
-    public int getCompatibilityScore() { return compatibilityScore; }
-    public void setCompatibilityScore(int compatibilityScore) { this.compatibilityScore = compatibilityScore; }
+    public int getInternalRank() { return internalRank; }
+    public void setInternalRank(int internalRank) { this.internalRank = internalRank; }
 
     public String getMatchLabel() { return matchLabel; }
     public void setMatchLabel(String matchLabel) { this.matchLabel = matchLabel; }
@@ -48,6 +48,4 @@ public class PythonMatchResponseDTO {
     public List<String> getComplementaryTraits() { return complementaryTraits; }
     public void setComplementaryTraits(List<String> complementaryTraits) { this.complementaryTraits = complementaryTraits; }
 
-    public List<Map<String, Object>> getTraitBreakdowns() { return traitBreakdowns; }
-    public void setTraitBreakdowns(List<Map<String, Object>> traitBreakdowns) { this.traitBreakdowns = traitBreakdowns; }
 }
