@@ -29,7 +29,10 @@ export default function AccountSafety() {
     }
   }, [authFetch]);
 
-  useEffect(() => { loadBlocks(); }, [loadBlocks]);
+  useEffect(() => {
+    const timer = setTimeout(() => loadBlocks(), 0);
+    return () => clearTimeout(timer);
+  }, [loadBlocks]);
 
   const unblock = async (userId) => {
     setBusy(true);

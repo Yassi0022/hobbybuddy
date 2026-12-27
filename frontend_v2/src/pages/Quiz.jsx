@@ -13,13 +13,24 @@ import styles from '../styles/quiz.module.css';
 export default function Quiz() {
   const { token, authFetch } = useAuth();
   const navigate = useNavigate();
+  // Resume a guest's saved progress from the device (lazy initial state,
+  // so a returning guest picks up where they left off with no flash).
+  const [savedGuest] = useState(() => (token ? null : loadGuestQuiz()));
+  const restoredAnswers = (() => {
+    const out = {};
+    if (savedGuest && !savedGuest.completed && savedGuest.answers) {
+      Object.entries(savedGuest.answers).forEach(([k, v]) => { out[Number(k)] = v; });
+    }
+    return out;
+  })();
+  const restoredCount = Object.keys(restoredAnswers).length;
   const [screen, setScreen] = useState('consent');
-  const [currentIdx, setCurrentIdx] = useState(0);
-  const [answers, setAnswers] = useState({});
+  const [currentIdx, setCurrentIdx] = useState(() => Math.min(restoredCount, TOTAL - 1));
+  const [answers, setAnswers] = useState(restoredAnswers);
   const [traits, setTraits] = useState(null);
   const [selectedHobbies, setSelectedHobbies] = useState(new Set());
-  const [progress, setProgress] = useState(0);
-  const [consentChecked, setConsentChecked] = useState(false);
+  const [progress, setProgress] = useState(() => Math.round((restoredCount / TOTAL) * 100));
+  const [consentChecked, setConsentChecked] = useState(restoredCount > 0);
   const [submitting, setSubmitting] = useState(false);
   // Trait shown on the unlock interstitial, captured at the moment the
   // block completes — the interstitial used to read the stale pre-advance
@@ -31,19 +42,6 @@ export default function Quiz() {
   // attaches them. A returning guest resumes where they left off.
   useEffect(() => {
     trackFunnel('quiz_view');
-    if (!token) {
-      const saved = loadGuestQuiz();
-      if (saved && !saved.completed && saved.answers && Object.keys(saved.answers).length > 0) {
-        const restored = {};
-        Object.entries(saved.answers).forEach(([k, v]) => { restored[Number(k)] = v; });
-        setAnswers(restored);
-        const next = Math.min(Object.keys(restored).length, TOTAL - 1);
-        setCurrentIdx(next);
-        setProgress(Math.round((Object.keys(restored).length / TOTAL) * 100));
-        setConsentChecked(true);
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const currentQ = QUESTIONS[currentIdx];
